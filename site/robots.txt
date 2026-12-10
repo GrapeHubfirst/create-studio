@@ -1,0 +1,15 @@
+# Create Studio. Search engines and AI assistants (GPTBot, OAI-SearchBot, ClaudeBot, PerplexityBot, Google-Extended)
+# may read every public page. The signed-in studio and the server routes are left out because they hold nothing public.
+User-agent: *
+Disallow: /api/
+Disallow: /auth/
+Disallow: /dl/
+Disallow: /mcp
+Disallow: /oauth/
+Disallow: /app
+Disallow: /join
+Disallow: /login
+# Drafts of SEO guides wait here for a read before they ship (PRD create-studio-seo-pages); each also carries noindex.
+Disallow: /drafts/
+
+Sitemap: https://trycreatestudio.app/sitemap.xml

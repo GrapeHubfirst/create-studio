@@ -1,0 +1,17 @@
+{
+  "name": "create-studio",
+  "productName": "Create Studio",
+  "version": "1.0.0",
+  "description": "Create Studio (local)",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-packager . \"Create Studio\" --platform=win32 --arch=x64 --icon=icon.ico --out=dist --overwrite --ignore=^/dist --ignore=^/node_modules/@electron --asar"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.0",
+    "electron": "^45.4.1",
+    "electron-winstaller": "^5.4.4"
+  }
+}

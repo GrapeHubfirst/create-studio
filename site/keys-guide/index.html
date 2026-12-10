@@ -1,0 +1,118 @@
+<!doctype html>
+<!-- The customer's step-by-step guide to their keys (KIE required; OpenAI and ElevenLabs optional extras since 2026-11-08, T-106), linked from Settings (the owner chose a written guide over a video, 2026-10-29). Steps follow the friend kit's proven install steps (package/install/INSTALL.md 3.1, 3.2, openai-verify); prices from web/shared/models.js. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Get your AI keys · Create Studio</title>
+<link rel="canonical" href="https://trycreatestudio.app/keys-guide">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0B">
+<link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/theme.css">
+<script type="module" src="/logo.js"></script>
+<!-- Whop pixel (business biz_8FKDLhhhkl0Z8j): page views for Whop dashboard, Websites. Pasted exactly as Whop gave it. -->
+<script>!function(w,d,s,u,n,a,b){if(w[n])return;a=w[n]={q:[],t:+new Date,s:[],o:u,track:function(){a.q.push([+new Date].concat([].slice.call(arguments)))},setScope:function(){a.s=[].slice.call(arguments).filter(function(x){return typeof x==="string"});a.q.push([+new Date,"setScope"].concat(a.s))},scope:function(){var c=[].slice.call(arguments);return{track:function(){a.q.push([+new Date].concat([].slice.call(arguments)).concat([{__scope:c}]))}}}};b=d.createElement(s);b.async=1;b.src=u+"/s.js";d.getElementsByTagName(s)[0].parentNode.insertBefore(b,d.getElementsByTagName(s)[0])}(window,document,"script","https://t.whop.tw","whop");whop.setScope("biz_8FKDLhhhkl0Z8j");whop.track("page");</script>
+<!-- X conversion tracking base code -->
+<script>
+!function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);
+},s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',
+a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');
+twq('config','rji9t');
+</script>
+<!-- End X conversion tracking base code -->
+<!-- Keeps X's ad click id (?twclid=) for 30 days, so a trial started later is credited to the ad (worker/xconv.js). -->
+<script>try{var x=new URLSearchParams(location.search).get('twclid');if(x&&/^[A-Za-z0-9_-]{1,200}$/.test(x))document.cookie='cs_twclid='+x+'; Path=/; Max-Age=2592000; SameSite=Lax; Secure'}catch(e){}</script>
+</head>
+<body>
+<div class="spot" aria-hidden="true"></div>
+<header class="doc-top"><a class="logo" href="/app"><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg><span class="word wide">Create Studio</span></a></header>
+<main class="doc">
+<h1>Get your AI keys</h1>
+<p class="muted">About 5 to 10 minutes, once. You need a card.</p>
+
+<p>Create Studio makes your images, videos and songs with KIE, an AI company, using your own account there. That means you pay KIE directly for what you make, at its prices, and nothing is marked up. KIE gives you a "key", a long password that lets Create Studio use your account. You make one KIE key and paste it into Create Studio, and that's all you need to start.</p>
+
+<p>Two more keys are optional extras you can add now or any time later: OpenAI, for the Fidelity setting on GPT images, and ElevenLabs, for voiceovers.</p>
+
+<div class="note"><strong>Keep your keys private.</strong> Anyone with a key can spend your credits. Paste them only into Create Studio's API keys window. Create Studio stores them encrypted and never shows them again in full. You can delete a key at any time on the company's own site.</div>
+
+<h2 id="kie">1. Your KIE key (required)</h2>
+<p>KIE makes every video, every image (GPT, Nano Banana and Seedream) and every song.</p>
+<ol>
+  <li>Go to <a href="https://kie.ai" target="_blank" rel="noopener">kie.ai</a> and sign up.</li>
+  <li>Go to <a href="https://kie.ai/billing" target="_blank" rel="noopener">kie.ai/billing</a> and buy credits. $5 is enough to try everything; videos use the most.</li>
+  <li>Go to <a href="https://kie.ai/api-key" target="_blank" rel="noopener">kie.ai/api-key</a> and click to make a new key. Set it up like this:
+    <ul>
+      <li>When it expires: <strong>Never</strong>. A key that expires stops your studio without warning.</li>
+      <li>IP Access: <strong>Allow any IP</strong>. Create Studio's servers don't have one fixed IP address, so a key limited to some IPs is refused.</li>
+      <li>Model Access: <strong>All Models</strong>, so new models work too.</li>
+      <li>KIE warns that Never with Any IP is risky. Tick <strong>I understand the risk and want to create this key</strong>, then click <strong>Create</strong>. Your key stays safe as long as you paste it only into Create Studio, never into a chat. If you think it leaked, delete it on kie.ai and make a new one.</li>
+    </ul>
+  </li>
+  <li>Copy the key. If the copy button doesn't work, select the key and press Command+C on a Mac or Ctrl+C on Windows.</li>
+</ol>
+
+<h2>Optional extras</h2>
+<p>You don't need these to start. Add either one whenever you want what it unlocks.</p>
+
+<h2 id="openai">2. Your OpenAI key (optional)</h2>
+<p>Without it, your GPT images (GPT Image 2, 2.5 Sunburst, 2.5 Flare, 2.6 Sunburst and 2.6 Flare) run through KIE. With it, they run on your OpenAI account instead, and you get the <strong>Fidelity</strong> setting (Low, Medium or High). It takes a little longer to set up, because OpenAI asks you to verify your organization.</p>
+<ol>
+  <li>Go to <a href="https://platform.openai.com" target="_blank" rel="noopener">platform.openai.com</a> and sign up. This is OpenAI's developer site; a ChatGPT subscription is separate and doesn't count here.</li>
+  <li>Go to <a href="https://platform.openai.com/account/billing" target="_blank" rel="noopener">Billing</a> and add at least $5 of credit.</li>
+  <li><strong>Verify your organization.</strong> Go to <a href="https://platform.openai.com/settings/organization/general" target="_blank" rel="noopener">Settings → Organization → General</a> and click Verify. OpenAI may ask for a photo ID and a selfie. Your OpenAI key doesn't work until this is done, and it can take up to 30 minutes to start working afterwards.</li>
+  <li>Go to <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">API keys</a>, click <strong>Create new secret key</strong>, give it any name, and click Create.</li>
+  <li>Copy the key right away. OpenAI shows it only once. If you close it before copying, just make another one and delete the first.</li>
+</ol>
+
+<h2 id="elevenlabs">3. Your ElevenLabs key (optional)</h2>
+<p>ElevenLabs reads your voiceover scripts in any voice on your ElevenLabs account, including voices you clone there. You only need this key for voiceovers. You pay ElevenLabs directly.</p>
+<ol>
+  <li>Go to <a href="https://elevenlabs.io" target="_blank" rel="noopener">elevenlabs.io</a> and sign up. A paid plan gives you more credits and lets you clone your own voices.</li>
+  <li>Open <strong>Developers</strong>, then <strong>API Keys</strong>, and click <strong>Create API Key</strong>. Name it Create Studio.</li>
+  <li>Leave <strong>Restrict Key</strong> on, and set Text to Speech to <strong>Access</strong>, Voices to <strong>Read</strong> and User to <strong>Read</strong>.</li>
+  <li>Leave the credit limit off, or set it high. A key with a limit of 0 can't make anything, and a one minute voiceover uses about 900 credits.</li>
+  <li>Leave the IP allow list empty, or Create Studio can't use the key.</li>
+  <li>Copy the key and paste it below.</li>
+</ol>
+
+<h2>4. Paste your keys into Create Studio</h2>
+<ol>
+  <li>In Create Studio, click your initial in the top right corner and choose <strong>API keys</strong> on your membership card. (The first time you log in, setup walks you through this instead.)</li>
+  <li>Paste your KIE key into the KIE box. If you made the optional keys, paste the OpenAI key into the OpenAI box and the ElevenLabs key into the ElevenLabs box.</li>
+  <li>Click <strong>Save keys</strong>. Create Studio checks each key with its company before saving it. When it says "Saved", the box shows the last four characters of each key.</li>
+</ol>
+<p>Your KIE balance now shows on your membership card (click your initial in the top right corner), and you can make anything. You can add the optional keys later the same way.</p>
+
+<h2>What things cost</h2>
+<p>These are the companies' own prices, charged to your accounts. KIE sells credits at about half a cent each.</p>
+<table>
+  <tr><th>What you make</th><th>About</th></tr>
+  <tr><td>Nano Banana 2.1 image, 1K</td><td>4 KIE credits (2 cents)</td></tr>
+  <tr><td>Nano Banana Pro image</td><td>18 KIE credits (9 cents)</td></tr>
+  <tr><td>8 second video, 1080p</td><td>105 KIE credits (53 cents)</td></tr>
+  <tr><td>GPT image through KIE, 1K / 2K / 4K</td><td>6 / 10 / 16 KIE credits (3 / 5 / 8 cents)</td></tr>
+  <tr><td>GPT Image 2 on your OpenAI key, Medium</td><td>4 cents of OpenAI credit</td></tr>
+  <tr><td>GPT Image 2 on your OpenAI key, High</td><td>17 cents of OpenAI credit</td></tr>
+  <tr><td>A Suno song, 2 versions</td><td>12 KIE credits (6 cents)</td></tr>
+  <tr><td>A one minute voiceover</td><td>about 900 ElevenLabs credits</td></tr>
+</table>
+<p class="muted">Create Studio shows the estimated cost before you click Generate.</p>
+
+<h2>If something doesn't work</h2>
+<table>
+  <tr><th>What you see</th><th>What to do</th></tr>
+  <tr><td>"KIE did not accept that key"</td><td>Your key may have expired or be limited to some IPs. Make a new key at kie.ai/api-key with Never, Allow any IP and All Models, and paste it again.</td></tr>
+  <tr><td>"OpenAI did not accept that key"</td><td>Make a new key at platform.openai.com/api-keys and paste it again.</td></tr>
+  <tr><td>"Your KIE balance is empty"</td><td>Buy credits at kie.ai/billing.</td></tr>
+  <tr><td>"Your OpenAI balance is empty"</td><td>Add credit at platform.openai.com/account/billing.</td></tr>
+  <tr><td>GPT images fail with a message about verification or the organization</td><td>Verify your organization (step 2.3) and wait up to 30 minutes.</td></tr>
+  <tr><td>"ElevenLabs did not accept that key"</td><td>Make a new key with Voices set to Read and paste it again.</td></tr>
+  <tr><td>"Your ElevenLabs key has reached its credit limit"</td><td>Raise or remove the key's credit limit in ElevenLabs under Developers, API Keys.</td></tr>
+  <tr><td>GPT images fail with a message about the model</td><td>Your OpenAI account has no credit yet. Add at least $5, then make a new key and save it again.</td></tr>
+</table>
+
+<p class="muted"><a href="/app">Back to Create Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
+</main>
+</body>
+</html>

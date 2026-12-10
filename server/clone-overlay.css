@@ -1,0 +1,24 @@
+/* Local clone only: hides every subscription / billing surface in the studio.
+   Linked into /app by server.mjs at serve time; site/ itself stays byte-identical to the live site. */
+
+/* Setup step 1: "Subscription", "Renews" and "Manage your subscription in Whop" */
+#setup .setup-list,
+#setup .setup-body p:has(> a[href*="whop.com"]) { display: none !important; }
+
+/* "Your subscription isn't active" banner */
+#sub-banner { display: none !important; }
+
+/* Account menu: plan name chip and Upgrade */
+#acct-plan,
+#acct-upgrade { display: none !important; }
+
+/* Upgrade / ad-pack offer and the cancel-plan flow */
+#offer-modal,
+#cancel-modal { display: none !important; }
+
+/* Settings: subscription status line and Resume / Starter / Cancel plan */
+#sub-line,
+#sub-actions { display: none !important; }
+
+/* "Pro" tag on the Auto mode switch */
+.auto-switch[data-pro] > span:first-child::after { content: none !important; display: none !important; }

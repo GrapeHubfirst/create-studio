@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#BFBFBF">
+  <title>Create Studio · The creative studio for e-commerce</title>
+  <link rel="canonical" href="https://trycreatestudio.app/">
+  <meta name="description" content="Your AI agent makes your images, your videos and your finished video ads. 14 image models, 9 video models and 9 trained editing styles in one place. 3 days free.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Create Studio">
+  <meta property="og:description" content="The creative studio for e-commerce. Your AI agent makes your images, your videos and your finished video ads.">
+  <meta property="og:image" content="https://trycreatestudio.app/brand/share-bars.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- The look (Midnight or Platinum, liquid.js keeps it in this browser) is set before the styles, so the page never flashes the other one. -->
+  <script>try { document.documentElement.dataset.look = localStorage.getItem('cs-theme') === 'midnight' ? 'midnight' : 'platinum'; } catch (e) { document.documentElement.dataset.look = 'platinum'; }</script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/liquid.css">
+  <link rel="stylesheet" href="/landing.css">
+  <script src="/config.js"></script>
+  <script>
+    // The landing page lives at "/" and the studio at /app (T-051). An old studio address with a tab in it (/#image,
+    // /#edit/<id>) goes on to the studio, and a copy that sells nothing (no Whop, a friend's kit) opens the studio as before.
+    (function () {
+      var appTab = /^#(image|video|audio|library|clean|dashboard|edit|admin)(\/|$)/.test(location.hash);
+      if (appTab || (window.CS_CONFIG && !window.CS_CONFIG.whop)) location.replace('/app' + location.hash);
+    })();
+  </script>
+  <script type="module" src="/logo.js"></script>
+  <script type="module" src="/liquid.js"></script>
+<!-- Whop pixel (business biz_8FKDLhhhkl0Z8j): page views for Whop dashboard, Websites. Pasted exactly as Whop gave it. -->
+<script>!function(w,d,s,u,n,a,b){if(w[n])return;a=w[n]={q:[],t:+new Date,s:[],o:u,track:function(){a.q.push([+new Date].concat([].slice.call(arguments)))},setScope:function(){a.s=[].slice.call(arguments).filter(function(x){return typeof x==="string"});a.q.push([+new Date,"setScope"].concat(a.s))},scope:function(){var c=[].slice.call(arguments);return{track:function(){a.q.push([+new Date].concat([].slice.call(arguments)).concat([{__scope:c}]))}}}};b=d.createElement(s);b.async=1;b.src=u+"/s.js";d.getElementsByTagName(s)[0].parentNode.insertBefore(b,d.getElementsByTagName(s)[0])}(window,document,"script","https://t.whop.tw","whop");whop.setScope("biz_8FKDLhhhkl0Z8j");whop.track("page");</script>
+<!-- X conversion tracking base code -->
+<script>
+!function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);
+},s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',
+a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');
+twq('config','rji9t');
+</script>
+<!-- End X conversion tracking base code -->
+<!-- Keeps X's ad click id (?twclid=) for 30 days, so a trial started later is credited to the ad (worker/xconv.js). -->
+<script>try{var x=new URLSearchParams(location.search).get('twclid');if(x&&/^[A-Za-z0-9_-]{1,200}$/.test(x))document.cookie='cs_twclid='+x+'; Path=/; Max-Age=2592000; SameSite=Lax; Secure'}catch(e){}</script>
+</head>
+<body class="lp">
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="spot" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false"><symbol id="lg-gpt" viewBox="0 0 24 24"><path fill="currentColor" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></symbol><symbol id="lg-claude" viewBox="0 0 24 24"><path fill="currentColor" d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></symbol><symbol id="lg-eleven" viewBox="0 0 24 24"><path fill="currentColor" d="M4.6035 0v24h4.9317V0zm9.8613 0v24h4.9317V0z"/></symbol><symbol id="lg-gem" viewBox="0 0 24 24"><path fill="currentColor" d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></symbol><symbol id="lg-bd" viewBox="0 0 24 24"><path fill="currentColor" d="M19.8772 1.4685L24 2.5326v18.9426l-4.1228 1.0563V1.4685zm-13.3481 9.428l4.115 1.0641v8.9786l-4.115 1.0642v-11.107zM0 2.572l4.115 1.0642v16.7354L0 21.428V2.572zm17.4553 5.6205v11.107l-4.1228-1.0642V9.2568l4.1228-1.0642z"/></symbol><symbol id="lg-kling" viewBox="0 0 24 24"><path fill="currentColor" d="M18.315 12.264c2.33 0 4.218 1.88 4.218 4.2V19.8c0 2.32-1.888 4.2-4.218 4.2h-6.202a4.218 4.218 0 0 1-4.023-2.938l-3.676 1.833a2.04 2.04 0 0 1-2.731-.903 2.015 2.015 0 0 1-.216-.907v-5.94a2.03 2.03 0 0 1 2.035-2.024 2.044 2.044 0 0 1 .919.218l3.673 1.85a4.218 4.218 0 0 1 4.02-2.925zm-.062 2.162h-6.078c-1.153 0-2.09.921-2.108 2.065v3.247c0 1.148.925 2.081 2.073 2.1h6.113c1.153 0 2.09-.922 2.109-2.065v-3.247a2.104 2.104 0 0 0-2.074-2.1zM4.18 15.72a.554.554 0 0 0-.555.542v3.734a.556.556 0 0 0 .798.496l.01-.004 3.463-1.756V17.51l-3.467-1.73a.557.557 0 0 0-.249-.06zM9.28 0a5.667 5.667 0 0 1 4.98 2.965 4.921 4.921 0 0 1 3.36-1.317c2.714 0 4.913 2.177 4.913 4.863 0 2.686-2.2 4.863-4.912 4.863a4.921 4.921 0 0 1-3.996-2.034 5.651 5.651 0 0 1-4.345 2.034c-3.131 0-5.67-2.546-5.67-5.687C3.61 2.546 6.149 0 9.28 0Zm8.34 3.926c-1.441 0-2.61 1.157-2.61 2.585s1.169 2.585 2.61 2.585c1.443 0 2.612-1.157 2.612-2.585s-1.169-2.585-2.611-2.585zM9.28 2.287a3.395 3.395 0 0 0-3.39 3.4c0 1.877 1.518 3.4 3.39 3.4a3.395 3.395 0 0 0 3.39-3.4c0-1.878-1.518-3.4-3.39-3.4z"/></symbol><symbol id="lg-x" viewBox="0 0 24 24"><path fill="currentColor" d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></symbol><symbol id="lg-meta" viewBox="0 0 24 24"><path fill="currentColor" d="M6.915 4.03c-1.968 0-3.683 1.28-4.871 3.113C.704 9.208 0 11.883 0 14.449c0 .706.07 1.369.21 1.973a6.624 6.624 0 0 0 .265.86 5.297 5.297 0 0 0 .371.761c.696 1.159 1.818 1.927 3.593 1.927 1.497 0 2.633-.671 3.965-2.444.76-1.012 1.144-1.626 2.663-4.32l.756-1.339.186-.325c.061.1.121.196.183.3l2.152 3.595c.724 1.21 1.665 2.556 2.47 3.314 1.046.987 1.992 1.22 3.06 1.22 1.075 0 1.876-.355 2.455-.843a3.743 3.743 0 0 0 .81-.973c.542-.939.861-2.127.861-3.745 0-2.72-.681-5.357-2.084-7.45-1.282-1.912-2.957-2.93-4.716-2.93-1.047 0-2.088.467-3.053 1.308-.652.57-1.257 1.29-1.82 2.05-.69-.875-1.335-1.547-1.958-2.056-1.182-.966-2.315-1.303-3.454-1.303zm10.16 2.053c1.147 0 2.188.758 2.992 1.999 1.132 1.748 1.647 4.195 1.647 6.4 0 1.548-.368 2.9-1.839 2.9-.58 0-1.027-.23-1.664-1.004-.496-.601-1.343-1.878-2.832-4.358l-.617-1.028a44.908 44.908 0 0 0-1.255-1.98c.07-.109.141-.224.211-.327 1.12-1.667 2.118-2.602 3.358-2.602zm-10.201.553c1.265 0 2.058.791 2.675 1.446.307.327.737.871 1.234 1.579l-1.02 1.566c-.757 1.163-1.882 3.017-2.837 4.338-1.191 1.649-1.81 1.817-2.486 1.817-.524 0-1.038-.237-1.383-.794-.263-.426-.464-1.13-.464-2.046 0-2.221.63-4.535 1.66-6.088.454-.687.964-1.226 1.533-1.533a2.264 2.264 0 0 1 1.088-.285z"/></symbol></svg>
+
+  <header class="lp-top">
+    <a class="logo" href="/" aria-label="Create Studio home"><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg><span class="word wide">Create Studio</span></a>
+    <nav class="lp-links" aria-label="Page"><a href="#pain">The problem</a><a href="#steps">How it works</a><a href="#video-editing">Features</a><a href="#compare">Compare</a><a href="#pricing">Pricing</a><a href="#faq">FAQ</a></nav>
+    <nav class="lp-nav" aria-label="Account">
+      <div class="lp-look" role="group" aria-label="Look">
+        <button type="button" data-set-look="midnight" aria-pressed="true" aria-label="Midnight look, pure black" title="Midnight"><i aria-hidden="true"></i></button>
+        <button type="button" data-set-look="platinum" aria-pressed="false" aria-label="Platinum look, ash grey" title="Platinum"><i aria-hidden="true"></i></button>
+      </div>
+      <a class="lp-login" id="login-link" href="/login">Log in</a>
+      <a class="btn plat lp-cta-sm" href="#pricing">Start free trial</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- Hero: the slogan, one line, one action. The rim-lit curves are the login's, the top one pushed further into its corner so it never sits behind the headline. -->
+    <section class="lp-hero">
+      <svg class="curves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs><filter id="rim" filterUnits="userSpaceOnUse" x="-300" y="-300" width="2040" height="1500"><feGaussianBlur stdDeviation="7"/></filter></defs>
+        <g fill="none" stroke-linecap="round">
+          <path d="M -80 820 H 300 Q 420 820 420 940 V 1060" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="128" filter="url(#rim)"/>
+          <path d="M -80 820 H 300 Q 420 820 420 940 V 1060" stroke="#0A0A0B" stroke-width="124" transform="translate(4 6)"/>
+          <g transform="translate(70 -90)">
+            <path d="M 1560 -20 H 1260 Q 1150 -20 1150 90 V 170 Q 1150 270 1250 270 H 1560" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="112" filter="url(#rim)"/>
+            <path d="M 1560 -20 H 1260 Q 1150 -20 1150 90 V 170 Q 1150 270 1250 270 H 1560" stroke="#0A0A0B" stroke-width="108" transform="translate(4 6)"/>
+          </g>
+        </g>
+      </svg>
+      <div class="hero-in">
+        <h1 class="hero-h wide"><span class="ln">The creative studio</span> <span class="ln">for e-commerce.</span></h1>
+        <p class="hero-sub">Your AI agent makes your images, your videos and your finished video ads. You pick the winners.</p>
+        <div class="cta-block">
+          <a class="btn plat lp-cta" href="#pricing">Start free trial</a>
+          <p class="terms">3 days free. Starter $29.95 a month, Pro $49.95. Cancel anytime.</p>
+        </div>
+      </div>
+      <a class="cue" href="#pain" aria-label="Scroll to see what it does"><span class="caps">Scroll</span><i aria-hidden="true"></i></a>
+    </section>
+
+    <!-- The tools it runs, scrolling (Christian, 2026-11-09, after his friend's UniOps page). Marks are inline symbols from
+         Simple Icons, served from this page, because the Privacy Policy promises nothing loads from another website. -->
+    <section class="stack" aria-labelledby="stack-h">
+      <p class="stack-h" id="stack-h">Works with your creative stack.</p>
+      <div class="lg-wrap">
+        <ul class="lg-row">
+          <li><svg aria-hidden="true"><use href="#lg-gpt"/></svg><span>ChatGPT</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-claude"/></svg><span>Claude</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-claude"/></svg><span>Claude Code</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-gpt"/></svg><span>Codex</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-eleven"/></svg><span>ElevenLabs</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-bd"/></svg><span>Seedance</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-gem"/></svg><span>Nano Banana</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-kling"/></svg><span>Kling</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-bd"/></svg><span>Seedream</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-gem"/></svg><span>Gemini Omni</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-x"/></svg><span>Grok Imagine</span></li>
+          <li><svg aria-hidden="true"><use href="#lg-meta"/></svg><span>Meta</span></li>
+        </ul>
+        <ul class="lg-row" aria-hidden="true">
+          <li><svg><use href="#lg-gpt"/></svg><span>ChatGPT</span></li>
+          <li><svg><use href="#lg-claude"/></svg><span>Claude</span></li>
+          <li><svg><use href="#lg-claude"/></svg><span>Claude Code</span></li>
+          <li><svg><use href="#lg-gpt"/></svg><span>Codex</span></li>
+          <li><svg><use href="#lg-eleven"/></svg><span>ElevenLabs</span></li>
+          <li><svg><use href="#lg-bd"/></svg><span>Seedance</span></li>
+          <li><svg><use href="#lg-gem"/></svg><span>Nano Banana</span></li>
+          <li><svg><use href="#lg-kling"/></svg><span>Kling</span></li>
+          <li><svg><use href="#lg-bd"/></svg><span>Seedream</span></li>
+          <li><svg><use href="#lg-gem"/></svg><span>Gemini Omni</span></li>
+          <li><svg><use href="#lg-x"/></svg><span>Grok Imagine</span></li>
+          <li><svg><use href="#lg-meta"/></svg><span>Meta</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Sound familiar: Christian's five pains (2026-11-09), each with its own small loop drawn in HTML and CSS. -->
+    <section class="sec pain" id="pain" aria-labelledby="pain-h">
+      <div class="wrap">
+        <div class="sec-head center rv">
+          <p class="eyebrow caps">Sound familiar?</p>
+          <h2 class="h2 wide" id="pain-h"><span class="dim">You're not a CEO.</span> You're the whole creative team.</h2>
+        </div>
+        <div class="pain-grid">
+          <article class="pc pc-a rv">
+            <div class="pv pv-prompt" id="pain-prompt" aria-hidden="true">
+              <span class="pn">01</span>
+              <div class="pp-count">Prompt <b data-pn>14</b> of 40</div>
+              <div class="pp-bar">
+                <div class="pp-text"><span data-ptext>UGC selfie, a woman holding the bottle in her kitchen</span><span class="caret"></span></div>
+                <span class="pp-gen" data-pgen>Generate</span>
+              </div>
+            </div>
+            <div class="pt"><h3>Prompting every single one.</h3><p>You write a prompt for every image and every clip. Then you write 39 more.</p></div>
+          </article>
+          <article class="pc pc-b rv">
+            <div class="pv pv-skills" aria-hidden="true">
+              <span class="pn">02</span>
+              <div class="sk-win">
+                <ul class="sk-list">
+                  <li><i></i><span>ugc_skill_v3</span><em>UGC</em></li>
+                  <li><i></i><span>statics_skill_FINAL</span><em>Statics</em></li>
+                  <li><i></i><span>animation_skill_v2</span><em>Animated</em></li>
+                  <li><i></i><span>drama_skill_new</span><em>Drama</em></li>
+                  <li><i></i><span>podcast_skill_old</span><em>Podcast</em></li>
+                  <li><i></i><span>vsl_skill_v5</span><em>VSL</em></li>
+                  <li><i></i><span>singing_skill_v4</span><em>Singing</em></li>
+                  <li><i></i><span>talking_head_USE_THIS</span><em>Talking head</em></li>
+                </ul>
+                <ul class="sk-list">
+                  <li><i></i><span>ugc_skill_v3</span><em>UGC</em></li>
+                  <li><i></i><span>statics_skill_FINAL</span><em>Statics</em></li>
+                  <li><i></i><span>animation_skill_v2</span><em>Animated</em></li>
+                  <li><i></i><span>drama_skill_new</span><em>Drama</em></li>
+                  <li><i></i><span>podcast_skill_old</span><em>Podcast</em></li>
+                  <li><i></i><span>vsl_skill_v5</span><em>VSL</em></li>
+                  <li><i></i><span>singing_skill_v4</span><em>Singing</em></li>
+                  <li><i></i><span>talking_head_USE_THIS</span><em>Talking head</em></li>
+                </ul>
+              </div>
+            </div>
+            <div class="pt"><h3>A different skill for every ad.</h3><p>One for UGC. One for statics. One for animation. You keep all of them straight.</p></div>
+          </article>
+          <article class="pc pc-c rv">
+            <div class="pv pv-time" id="pain-time" aria-hidden="true">
+              <span class="pn">03</span>
+              <div class="tm-clock"><b data-tclock>2h 14m</b> on ad 1</div>
+              <div class="tm-view"><img class="ph" src="/landing/halo-ad.webp" alt="" loading="lazy" decoding="async"><span class="tm-cap" data-tcap>Week 3.</span></div>
+              <div class="tm-tracks">
+                <div class="tk"><em>Video</em><div class="tk-lane tk-v"><i class="c"></i><i class="d"></i><i class="c"></i><i class="d"></i><i class="c"></i><i class="d"></i><i class="c"></i></div></div>
+                <div class="tk"><em>Captions</em><div class="tk-lane tk-c"><i></i><i></i><i></i><i></i><i></i></div></div>
+                <div class="tk"><em>Voice</em><div class="tk-lane tk-w"><i></i></div></div>
+                <div class="tk"><em>Song</em><div class="tk-lane tk-w tk-s"><i></i></div></div>
+                <span class="tm-head"></span>
+              </div>
+            </div>
+            <div class="pt"><h3>Hours in the timeline.</h3><p>You cut the dead space, add the captions and the animations, then make the voiceover and the song. For one ad.</p></div>
+          </article>
+          <article class="pc pc-d rv">
+            <div class="pv pv-wait" id="pain-wait" aria-hidden="true">
+              <span class="pn">04</span>
+              <div class="wt-grid">
+                <div class="wt"><span>12%</span><span class="bar"><i></i></span></div>
+                <div class="wt"><span>37%</span><span class="bar"><i></i></span></div>
+                <div class="wt"><span>4%</span><span class="bar"><i></i></span></div>
+                <div class="wt"><span>61%</span><span class="bar"><i></i></span></div>
+                <div class="wt"><span>23%</span><span class="bar"><i></i></span></div>
+                <div class="wt"><span>8%</span><span class="bar"><i></i></span></div>
+              </div>
+              <div class="wt-st"><i></i>Generating 6 of 40</div>
+            </div>
+            <div class="pt"><h3>Watching the bar.</h3><p>You hit Generate and wait. Then you wait on the next one. Your whole day goes to loading bars.</p></div>
+          </article>
+          <article class="pc pc-e rv">
+            <div class="pv pv-day" id="pain-day" aria-hidden="true">
+              <span class="pn">05</span>
+              <div class="dy-clock" data-dclock>11:00 PM</div>
+              <div class="dy-track"><i data-dfill></i></div>
+              <div class="dy-ends"><span>9 AM</span><span>11 PM</span></div>
+              <div class="dy-done"><b data-ddone>3</b> ads done</div>
+            </div>
+            <div class="pt"><h3>It all takes forever.</h3><p>You start at 9 in the morning. At 11 at night you have 3 ads.</p></div>
+          </article>
+        </div>
+        <p class="turn rv">Nobody fixed it because every tool only does one step.</p>
+      </div>
+    </section>
+
+    <!-- Three steps: the whole job, ask to finished ads, in three loops. -->
+    <section class="sec steps3" id="steps" aria-labelledby="steps-h">
+      <div class="wrap">
+        <div class="sec-head center rv"><h2 class="h2 wide" id="steps-h">Three steps. Your week back.</h2></div>
+        <div class="st-grid" id="demo-steps">
+          <article class="pc rv">
+            <div class="pv pv-ask" aria-hidden="true">
+              <span class="pn">01</span>
+              <div class="ak">
+                <div class="chat-top"><span class="app-pill" data-sapp>Claude</span><span class="conn"><i></i>Create Studio connected</span></div>
+                <div class="m me ak-msg"><span data-ssay>Make 20 UGC ads for my sleep spray.</span><span class="caret"></span></div>
+              </div>
+            </div>
+            <div class="pt"><h3>Tell your AI what you want.</h3><p>Ask Claude, ChatGPT or Codex in plain words. One line is enough.</p></div>
+          </article>
+          <article class="pc rv">
+            <div class="pv pv-make" aria-hidden="true">
+              <span class="pn">02</span>
+              <div class="mm-grid">
+                <div class="tl done"><img class="ph" src="/landing/lull-1.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="bar"><i></i></span></div></div>
+                <div class="tl done"><img class="ph" src="/landing/halo-2.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="bar"><i></i></span></div></div>
+                <div class="tl done"><img class="ph" src="/landing/arc-1.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="bar"><i></i></span></div></div>
+                <div class="tl done"><img class="ph" src="/landing/lull-3.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="bar"><i></i></span></div></div>
+                <div class="tl done"><img class="ph" src="/landing/halo-4.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="bar"><i></i></span></div></div>
+                <div class="tl done"><img class="ph" src="/landing/arc-2.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="bar"><i></i></span></div></div>
+                <div class="tl done"><img class="ph" src="/landing/lull-2.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="bar"><i></i></span></div></div>
+                <div class="tl done"><img class="ph" src="/landing/halo-3.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="bar"><i></i></span></div></div>
+              </div>
+            </div>
+            <div class="pt"><h3>It makes everything at once.</h3><p>Every image and clip runs at the same time, with a trained skill for each kind of ad.</p></div>
+          </article>
+          <article class="pc rv">
+            <div class="pv pv-ads" aria-hidden="true">
+              <span class="pn">03</span>
+              <div class="sa-row">
+                <div class="sa"><img class="ph" src="/landing/lull-ad.webp" alt="" loading="lazy" decoding="async"><span class="cap">Two sprays.</span></div>
+                <div class="sa"><img class="ph" src="/landing/halo-ad.webp" alt="" loading="lazy" decoding="async"><span class="cap">Week 3.</span></div>
+                <div class="sa"><img class="ph" src="/landing/arc-ad.webp" alt="" loading="lazy" decoding="async"><span class="cap">Zero back pain.</span></div>
+              </div>
+              <div class="sa-st" data-sast><i></i>3 ads ready</div>
+            </div>
+            <div class="pt"><h3>You get finished ads.</h3><p>Cut, captioned, with the voiceover and the song. You pick the winners.</p></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- What you're doing instead: three numbers and the side by side. -->
+    <section class="sec compare" id="compare" aria-labelledby="cmp-h">
+      <div class="wrap">
+        <div class="sec-head center rv"><h2 class="h2 wide" id="cmp-h">What you're doing instead.</h2></div>
+        <div class="cmp-grid rv">
+          <div class="cmp-stats">
+            <div class="stat"><b>23</b><span>Image and video models in one place</span></div>
+            <div class="stat"><b>9</b><span>Editing styles trained on winning ads</span></div>
+            <div class="stat"><b>$0</b><span>Markup on your AI credits</span></div>
+          </div>
+          <div class="cmp-box">
+            <table class="cmp">
+              <thead><tr><td></td><th scope="col">Doing it yourself</th><th scope="col">Hiring an editor</th><th scope="col" class="us">Create Studio</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Writes every prompt for you</th><td class="no">No</td><td class="no">No</td><td class="yes">Yes</td></tr>
+                <tr><th scope="row">A trained skill for every kind of ad</th><td class="no">No</td><td class="some">Some</td><td class="yes">Yes</td></tr>
+                <tr><th scope="row">Makes the whole batch at once</th><td class="no">No</td><td class="no">No</td><td class="yes">Yes</td></tr>
+                <tr><th scope="row">Cuts, captions and adds the music</th><td class="some">You do it</td><td class="yes">Yes</td><td class="yes">Yes</td></tr>
+                <tr><th scope="row">Uploads your ads to Meta in bulk</th><td class="no">No</td><td class="no">No</td><td class="yes">Yes</td></tr>
+                <tr><th scope="row">Finished ads in</th><td class="no">Days</td><td class="no">Days</td><td class="yes">Minutes</td></tr>
+                <tr><th scope="row">What it costs you</th><td class="no">Your nights</td><td class="no">$50+ a video</td><td class="yes">From $29.95 a month</td></tr>
+              </tbody>
+            </table>
+            <p class="cmp-note">Plus your own AI usage, paid to the provider direct.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Who's making your ads: one role at a time, the tools they run and what changes for them. -->
+    <section class="sec who" id="who" aria-labelledby="who-h">
+      <div class="wrap">
+        <div class="sec-head center rv"><h2 class="h2 wide" id="who-h">Who's making your ads?</h2></div>
+        <div class="who-in rv">
+          <div class="who-tabs" role="tablist" aria-label="Pick a role">
+            <button type="button" role="tab" id="who-t0" aria-selected="true" aria-controls="who-panel" data-who="0">Founder</button>
+            <button type="button" role="tab" id="who-t1" aria-selected="false" aria-controls="who-panel" data-who="1" tabindex="-1">Media buyer</button>
+            <button type="button" role="tab" id="who-t2" aria-selected="false" aria-controls="who-panel" data-who="2" tabindex="-1">Agency</button>
+            <button type="button" role="tab" id="who-t3" aria-selected="false" aria-controls="who-panel" data-who="3" tabindex="-1">Editor</button>
+            <button type="button" role="tab" id="who-t4" aria-selected="false" aria-controls="who-panel" data-who="4" tabindex="-1">Creative strategist</button>
+          </div>
+          <div class="who-panel" id="who-panel" role="tabpanel" aria-labelledby="who-t0">
+            <div class="who-art" data-wart aria-hidden="true">
+              <span><svg><use href="#lg-claude"/></svg></span><span><svg><use href="#lg-gem"/></svg></span><span><svg><use href="#lg-bd"/></svg></span><span><svg><use href="#lg-eleven"/></svg></span><span><svg><use href="#lg-meta"/></svg></span>
+            </div>
+            <p class="who-a" data-wa>Makes a week of ads in one sitting.</p>
+            <p class="who-b" data-wb>Without hiring a team.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Agentic video editing is the first feature section (Christian, 2026-10-30: "agentic video editing is huge now"). -->
+    <section class="sec edit" id="video-editing" aria-labelledby="edit-h">
+      <div class="wrap">
+        <div class="sec-head rv">
+          <h2 class="h2 wide" id="edit-h">Integrated agentic video editing.</h2>
+          <p class="lead">Drop your clips, songs and script into a project. Pick a style. Your AI agent cuts the dead space, adds the captions, the hook text and the music, and hands you finished ads.</p>
+        </div>
+        <div class="stage editor rv" id="demo-edit" role="img" aria-label="Three clips, a song and a script drop into a bin, an editing style gets picked, and 3 finished video ads come out and play with captions.">
+          <div class="pane bin">
+            <div class="pane-h"><b>Bin</b><span data-count>5 items</span></div>
+            <div class="bin-grid">
+              <div class="bi bi-clip"><img src="/landing/lull-frame.webp" alt="" loading="lazy" decoding="async"><span class="nm">Lull</span><span class="du">0:04</span></div>
+              <div class="bi bi-clip"><img src="/landing/halo-frame.webp" alt="" loading="lazy" decoding="async"><span class="nm">Halo</span><span class="du">0:04</span></div>
+              <div class="bi bi-clip"><img src="/landing/arc-frame.webp" alt="" loading="lazy" decoding="async"><span class="nm">Arc</span><span class="du">0:04</span></div>
+              <div class="bi bi-song"><span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="nm">Song</span></div>
+              <div class="bi bi-doc"><span class="lines" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="nm">Script</span></div>
+            </div>
+          </div>
+          <div class="pane ask">
+            <div class="pane-h"><b>Style</b><span data-stylename>UGC</span></div>
+            <div class="sc-grid" data-cards>
+              <span class="sc">Animated</span><span class="sc">Authority figure</span><span class="sc">Drama</span><span class="sc">Podcast &amp; Interview</span>
+              <span class="sc">Singing</span><span class="sc">Talking Head</span><span class="sc on">UGC</span><span class="sc">Voiceover with B-roll</span><span class="sc">VSL</span>
+            </div>
+            <div class="note" data-note>Make one ad from each clip, captioned.</div>
+            <div class="go"><span class="go-btn" data-go>Make ads</span><span class="go-st" data-status>3 ads ready</span></div>
+          </div>
+          <div class="pane out">
+            <div class="pane-h"><b>Ads</b><span>v1</span></div>
+            <div class="ads">
+              <div class="ad done" data-cues='[[2.35,"Two sprays."],[3.28,"I&#39;m out."]]'><video class="foot" muted playsinline loop preload="none" poster="/landing/lull-ad.webp" data-src="/landing/lull-ad.mp4"></video><span class="cap">Two sprays. I&#39;m out.</span><span class="bar"><i></i></span><span class="lb">Lull</span></div>
+              <div class="ad done" data-cues='[[0.12,"No makeup."],[1.45,"No makeup."],[3.12,"Week 3."]]'><video class="foot" muted playsinline loop preload="none" poster="/landing/halo-ad.webp" data-src="/landing/halo-ad.mp4"></video><span class="cap">Week 3.</span><span class="bar"><i></i></span><span class="lb">Halo</span></div>
+              <div class="ad done" data-cues='[[2.2,"10 hours."],[3.3,"Zero back pain."]]'><video class="foot" muted playsinline loop preload="none" poster="/landing/arc-ad.webp" data-src="/landing/arc-ad.mp4"></video><span class="cap">Zero back pain.</span><span class="bar"><i></i></span><span class="lb">Arc</span></div>
+            </div>
+          </div>
+        </div>
+        <div class="styles-block rv">
+          <div class="acc">
+          <h3 class="h3"><button class="acc-btn" type="button" aria-expanded="true" aria-controls="acc-styles">9 editing styles, trained on winning ads<i class="acc-i" aria-hidden="true"></i></button></h3>
+          <div class="acc-panel" id="acc-styles"><div class="acc-in">
+          <ul class="style-list" data-stylelist>
+            <li data-i="0"><b>Animated</b><span>A cartoon or 3D world, one voice start to finish, a new picture every 2 seconds.</span></li>
+            <li data-i="1"><b>Authority figure</b><span>A doctor or expert names the problem, explains the cause, then recommends your product.</span></li>
+            <li data-i="2"><b>Drama</b><span>A movie style story. Someone gets humiliated, finds the product and gets the payoff.</span></li>
+            <li data-i="3"><b>Podcast &amp; Interview</b><span>Host and guest on mics. It cuts to whoever talks and pops the proof up on screen.</span></li>
+            <li data-i="4"><b>Singing</b><span>A song tells the whole story while animated scenes act out every line.</span></li>
+            <li data-i="5"><b>Talking Head</b><span>One presenter talks to the lens, with B roll, cut outs and labels on every noun.</span></li>
+            <li data-i="6" class="on"><b>UGC</b><span>A real looking customer films themselves on a phone. A demo, a try on, a routine or a story.</span></li>
+            <li data-i="7"><b>Voiceover with B-roll</b><span>One voice over a stream of clips that each show the line being said.</span></li>
+            <li data-i="8"><b>VSL</b><span>A full video sales letter over B roll. Hook, story, cause, proof and offer.</span></li>
+          </ul>
+          </div></div>
+          </div>
+          <p class="aside">Not quite right? Hit <b>Re-edit</b> on any ad, write a note, and you get the next version.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Images and video: the models, the styles, references, batches and Regenerate. -->
+    <section class="sec make" id="images" aria-labelledby="make-h">
+      <div class="wrap">
+        <div class="sec-head rv">
+          <h2 class="h2 wide" id="make-h">Every top model. One place.</h2>
+          <p class="lead">Make images and videos with 16 models from one prompt bar. Add your product photos, call them by name, and pick a style. Or let your AI agent make the whole batch, with our trained prompt skills for realistic and animated images and videos.</p>
+        </div>
+        <div class="stage maker rv" id="demo-make" role="img" aria-label="A prompt types itself with a product photo as reference, Generate gets pressed, and a new image develops at the front of the grid.">
+          <div class="mk-tiles" data-mtiles>
+            <div class="tl done"><img class="ph" src="/landing/halo-3.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="mq wide"></span><span class="bar"><i></i></span></div></div>
+            <div class="tl done"><img class="ph" src="/landing/halo-1.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="mq wide"></span><span class="bar"><i></i></span></div></div>
+            <div class="tl done"><img class="ph" src="/landing/lull-2.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="mq wide"></span><span class="bar"><i></i></span></div></div>
+            <div class="tl done"><img class="ph" src="/landing/arc-3.webp" alt="" loading="lazy" decoding="async"><div class="mk"><span class="mq wide"></span><span class="bar"><i></i></span></div></div>
+          </div>
+          <div class="cbar">
+            <div class="cb-top">
+              <span class="ref" aria-hidden="true"><img class="ph" data-ref src="/landing/halo-3.webp" alt="" loading="lazy" decoding="async"><span class="n">1</span></span>
+              <div class="cb-prompt"><span class="mention">@Image 1</span> <span data-prompt>on wet stone, one gold drop falling, warm studio light</span><span class="caret" aria-hidden="true"></span></div>
+            </div>
+            <div class="cb-ctl">
+              <span class="ctl"><em>Model</em><b data-model>GPT Image 2</b></span>
+              <span class="ctl"><em>Style</em><b data-style>Professional</b></span>
+              <span class="ctl hide-s"><em>Ratio</em><b>4:5</b></span>
+              <span class="ctl hide-s"><b>×1</b></span>
+              <span class="gen" data-gen>Generate</span>
+            </div>
+          </div>
+        </div>
+        <div class="drops rv">
+        <div class="lists">
+          <div class="list acc">
+            <h3 class="h3"><button class="acc-btn" type="button" aria-expanded="true" aria-controls="acc-image">14 image models<i class="acc-i" aria-hidden="true"></i></button></h3>
+            <div class="acc-panel" id="acc-image"><div class="acc-in"><ul><li>GPT Image 2</li><li>GPT Image 2.5 Sunburst</li><li>GPT Image 2.5 Flare</li><li>GPT Image 2.6 Sunburst</li><li>GPT Image 2.6 Flare</li><li>Nano Banana 2</li><li>Nano Banana 2.1</li><li>Nano Banana Pro</li><li>Seedream 5.0 Pro</li><li>Seedream 5.0 Flash</li><li>Seedream 5.0 Lite</li><li>Seedream 5.5</li><li>Kling Image 4.0</li><li>MiniMax H3 Image</li></ul></div></div>
+          </div>
+          <div class="list acc">
+            <h3 class="h3"><button class="acc-btn" type="button" aria-expanded="true" aria-controls="acc-video">9 video models<i class="acc-i" aria-hidden="true"></i></button></h3>
+            <div class="acc-panel" id="acc-video"><div class="acc-in"><ul><li>Gemini Omni Flash 1.2</li><li>Gemini Omni Flash 1.1</li><li>Seedance 2.5</li><li>Seedance 2.5 Flash</li><li>Seedance 2.0</li><li>Kling 4.0</li><li>Kling 3.0</li><li>Kling 3.0 Turbo</li><li>Grok Imagine Video 1.5</li></ul></div></div>
+          </div>
+          <div class="list styles3 acc">
+            <h3 class="h3"><button class="acc-btn" type="button" aria-expanded="true" aria-controls="acc-istyles">3 image styles<i class="acc-i" aria-hidden="true"></i></button></h3>
+            <div class="acc-panel" id="acc-istyles"><div class="acc-in"><dl>
+              <div><dt>Native</dt><dd>A secret iPhone shot. First person, natural light.</dd></div>
+              <div><dt>Professional</dt><dd>A studio product photo. Clean and sharp.</dd></div>
+              <div><dt>Unprofessional</dt><dd>A casual iPhone snap, taken without a purpose.</dd></div>
+            </dl></div></div>
+          </div>
+        </div>
+        <ul class="facts">
+          <li class="acc"><button class="acc-btn" type="button" aria-expanded="true" aria-controls="acc-fact1"><b>Reference images.</b><i class="acc-i" aria-hidden="true"></i></button> <span class="acc-panel" id="acc-fact1"><span class="acc-in">Add your product photos and call them in the prompt as @Image 1, @Image 2.</span></span></li>
+          <li class="acc"><button class="acc-btn" type="button" aria-expanded="true" aria-controls="acc-fact2"><b>Start and end frames.</b><i class="acc-i" aria-hidden="true"></i></button> <span class="acc-panel" id="acc-fact2"><span class="acc-in">Turn any image into a video clip that starts or ends on it.</span></span></li>
+          <li class="acc"><button class="acc-btn" type="button" aria-expanded="true" aria-controls="acc-fact3"><b>Batches your AI makes.</b><i class="acc-i" aria-hidden="true"></i></button> <span class="acc-panel" id="acc-fact3"><span class="acc-in">Your agent makes a whole batch of hooks and bodies, named and in order.</span></span></li>
+          <li class="acc"><button class="acc-btn" type="button" aria-expanded="true" aria-controls="acc-fact4"><b>Regenerate with a note.</b><i class="acc-i" aria-hidden="true"></i></button> <span class="acc-panel" id="acc-fact4"><span class="acc-in">Click Regenerate on any clip, say what to change, and your AI redoes it.</span></span></li>
+        </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Built for ads that run: the Ad Uploader, clean downloads, the Library and your own keys, in one section
+         (Christian, 2026-11-09: combine the features so the page is shorter). -->
+    <section class="sec rest" id="more" aria-labelledby="rest-h">
+      <div class="wrap">
+        <div class="rest-grid">
+          <div class="rest-copy rv">
+            <h2 class="h2 wide" id="rest-h">Built for ads that run.</h2>
+            <dl class="rows">
+              <div id="ad-uploader"><dt>Bulk upload your ads.</dt><dd>Upload up to 50 ads at once and drag them into ad sets. Fill in the primary text, headline, description and button on one ad, then copy it to every ad in the batch.</dd></div>
+              <div><dt>Your AI agent launches it.</dt><dd>Pick your ad account, campaign and schedule, then click Launch Ads. Your AI agent builds it all in your own Meta account through Meta's official connector.</dd></div>
+              <div><dt>Every download is clean.</dt><dd>Every file comes out with the hidden AI tags removed: C2PA, EXIF, XMP and IPTC. The pixels stay exactly the same. The Clean tab does it for any file, right in your browser.</dd></div>
+              <div><dt>Everything in your Library.</dt><dd>Every image and video you make is saved in one place. Rerun any past job with its exact settings.</dd></div>
+              <div><dt>Your keys. No markups.</dt><dd>Create Studio runs on your own AI keys. You pay the providers direct, at their prices. We never mark up a single credit.</dd></div>
+            </dl>
+          </div>
+          <div class="rest-stages rv">
+            <div class="stage cleaner" role="img" aria-label="3 ads in one ad set, each marked launched.">
+              <div class="file"><span class="f-thumb" aria-hidden="true"><img class="ph" src="/landing/lull-1.webp" alt="" loading="lazy" decoding="async"></span><span class="f-info"><b>Lull 1</b><span>Shop Now</span></span></div>
+              <div class="file"><span class="f-thumb" aria-hidden="true"><img class="ph" src="/landing/halo-1.webp" alt="" loading="lazy" decoding="async"></span><span class="f-info"><b>Halo 1</b><span>Shop Now</span></span></div>
+              <div class="file"><span class="f-thumb" aria-hidden="true"><img class="ph" src="/landing/arc-1.webp" alt="" loading="lazy" decoding="async"></span><span class="f-info"><b>Arc 1</b><span>Learn More</span></span></div>
+              <div class="f-status"><i aria-hidden="true"></i>3 ads launched.</div>
+            </div>
+            <div class="stage cleaner" id="demo-clean" role="img" aria-label="An image download has its C2PA, EXIF, XMP, IPTC and generator tags removed one by one.">
+              <div class="file">
+                <span class="f-thumb" aria-hidden="true"><img class="ph" src="/landing/lull-1.webp" alt="" loading="lazy" decoding="async"></span>
+                <span class="f-info"><b>H1.png</b><span>1.1 MB</span></span>
+                <span class="f-dl" data-dl>Download</span>
+              </div>
+              <div class="tags" data-tags>
+                <span class="tag gone">C2PA</span><span class="tag gone">EXIF</span><span class="tag gone">XMP</span><span class="tag gone">IPTC</span><span class="tag gone">Generator tag</span>
+              </div>
+              <div class="f-status" data-fstatus><i aria-hidden="true"></i>Clean. Every frame untouched.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pricing (PRD create-studio-pricing-tiers §9.8, the approved draft web/drafts/pricing.html): two plans, monthly
+         or yearly. Each card's button is a plan's Whop checkout (data-plan), pointed by the module at the bottom. -->
+    <section class="sec price" id="pricing" aria-labelledby="price-h">
+      <div class="wrap">
+        <div class="sec-head center"><h2 class="h2 wide" id="price-h">Two plans. One studio.</h2></div>
+
+        <div class="who-tabs pr-switch" role="tablist" aria-label="Billing">
+          <button type="button" role="tab" id="bill-month" aria-selected="true" aria-controls="pr-grid" data-bill="month">Monthly</button>
+          <button type="button" role="tab" id="bill-year" aria-selected="false" aria-controls="pr-grid" data-bill="year" tabindex="-1">Yearly <span class="pr-badge">Up to 21% off</span></button>
+        </div>
+
+        <div class="pr-grid" id="pr-grid" role="tabpanel" aria-labelledby="bill-month">
+          <article class="pr-card" data-card="starter" aria-labelledby="pr-starter">
+            <h3 class="pr-name wide" id="pr-starter">Starter</h3>
+            <div class="pr-price" aria-live="polite"><b class="pr-amt"><span class="pr-sr" data-price>$29.95</span><span class="odo" aria-hidden="true"></span></b><span class="pr-swap" data-per>a month</span></div>
+            <p class="pr-sub pr-swap" data-sub>Billed every month.</p>
+            <a class="btn btn-ghost pr-cta" data-trial data-plan="starter_month" href="/login">Start free trial</a>
+            <ul class="pr-list">
+              <li><b>40 finished ads a month</b><span>Re-edits and caption fixes don't count.</span></li>
+              <li>Every image, video and voice model</li>
+              <li>The AI agent connection</li>
+              <li>Brands, Plan, Swipe and Swipe Files</li>
+              <li>Video Editing and the Ad Uploader</li>
+              <li>Clean</li>
+            </ul>
+          </article>
+          <article class="pr-card" data-card="pro" aria-labelledby="pr-pro">
+            <h3 class="pr-name wide" id="pr-pro">Pro</h3>
+            <div class="pr-price" aria-live="polite"><b class="pr-amt"><span class="pr-sr" data-price>$49.95</span><span class="odo" aria-hidden="true"></span></b><span class="pr-swap" data-per>a month</span></div>
+            <p class="pr-sub pr-swap" data-sub>Billed every month.</p>
+            <a class="btn plat pr-cta" data-trial data-plan="pro_month" href="/login">Start free trial</a>
+            <ul class="pr-list">
+              <li><b>Everything in Starter, plus:</b></li>
+              <li><b>Unlimited finished ads</b><span>Make as many ads as you want, every month. No cap, and no extra ads to buy.</span></li>
+              <li><b>Auto mode</b><span>Hand your AI the script and say yes once. It plans the storyboard, makes the voiceover, the start frames and the clips, and edits the finished ad, without stopping to ask at every step.</span></li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="terms pr-foot">3 days free on either plan. You use your own AI keys and pay the provider direct, with no markup. Cancel anytime.</p>
+
+        <!-- Create Studio vs Higgsfield (Christian, 2026-11-17): the same model at the same size on both. Higgsfield's side is
+             its own credit quote (estimate_video_cost, 2026-11-17: Omni Flash 1.1, 8 s, 1080p = 36 credits) at its stated
+             $0.049 a credit (Plus, $49 for 1,000). Create Studio's side is the provider's price from shared/models.js (105
+             credits at $0.005). The page never names the provider (landing test, 2026-10-30). Seedance 2.5 costs about the same on both and Kling 4.0 is cheaper on Higgsfield, so the table stays
+             on Omni Flash, the default video model, and the note says so. Recheck with /higgsfield-pricing every 90 days. -->
+        <div class="pr-vs">
+          <h3 class="pr-vs-h wide">Create Studio vs Higgsfield</h3>
+          <p class="pr-vs-lead">The same video model at the same 1080p. About a third of the price.</p>
+          <div class="cmp-box">
+            <table class="cmp">
+              <thead><tr><td></td><th scope="col">Higgsfield</th><th scope="col" class="us">Create Studio</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">One 8 second clip</th><td class="no">$1.76</td><td class="yes">$0.53</td></tr>
+                <tr><th scope="row">A 40 second ad, 5 clips</th><td class="no">$8.82</td><td class="yes">$2.63</td></tr>
+                <tr><th scope="row">20 ads a month, plan included</th><td class="no">Over $129</td><td class="yes">$82.45</td></tr>
+                <tr><th scope="row">Credits you don't use</th><td class="no">Gone each month</td><td class="yes">Never expire</td></tr>
+              </tbody>
+            </table>
+            <p class="cmp-note">Clips are Gemini Omni Flash 1.1 at 1080p, the default video model in Create Studio. Higgsfield is its own credit price at its rate of $0.049 a credit. Create Studio is the provider's price, paid direct with your own key. 20 ads is 100 clips: 3,600 Higgsfield credits, more than its $129 Ultra plan holds, or $29.95 Starter plus $52.50 to the provider. Some models, like Seedance 2.5, cost about the same on both. Checked November 17, 2026. <a href="/higgsfield-pricing">See the full math</a>.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ: plain answers from the Terms and the product as it is. -->
+    <section class="sec faq" id="faq" aria-labelledby="faq-h">
+      <div class="wrap">
+        <div class="sec-head center rv"><h2 class="h2 wide" id="faq-h">Questions people actually ask.</h2></div>
+        <div class="faq-list rv">
+          <details class="fq"><summary>Do I need to know how to edit?</summary><p>No. You pick a style and say what you want. Your AI cuts the dead space, adds the captions, the hook text and the music. Want a change? Hit Re-edit, write a note, and you get the next version.</p></details>
+          <details class="fq"><summary>Which AI apps does it work with?</summary><p>Claude, Claude Code, ChatGPT and Codex. You paste one line into your AI and it walks you through the setup.</p></details>
+          <details class="fq"><summary>What do the AI credits cost?</summary><p>You add your own AI key and pay the provider direct, at their prices. You need just one key. We never mark up a single credit.</p></details>
+          <details class="fq"><summary>Can I make ads without my AI agent?</summary><p>Yes. Every model has its own prompt bar in the studio. Add your product photos, call them by name, pick a style and hit Generate.</p></details>
+          <details class="fq"><summary>Do my files stay in my studio forever?</summary><p>No. Every image and video is deleted 30 days after it is made, so download the ones you want to keep. Every download comes out with the hidden AI tags removed.</p></details>
+          <details class="fq"><summary>Can I cancel?</summary><p>Yes, any time, in Whop. You are not charged until your 3 day trial ends. After that you keep access until the end of the period you paid for. All sales are final.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- The closing band: Christian's line, then the same action as the top. -->
+    <section class="close" aria-labelledby="close-h">
+      <div class="wrap">
+        <h2 class="close-h wide" id="close-h" data-words><span class="cl">The place to make</span><span class="cl metal plat" data-bar><span class="bl">F*ck you</span> <span class="bl">money.</span></span></h2>
+        <div class="cta-block">
+          <a class="btn plat lp-cta" href="#pricing">Start free trial</a>
+          <p class="terms">3 days free. Starter $29.95 a month, Pro $49.95. Cancel anytime.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="lp-foot">
+    <a class="logo" href="/" aria-label="Create Studio home"><svg class="mark" width="20" height="20" aria-hidden="true"><use href="#mark"/></svg><span class="word wide">Create Studio</span></a>
+    <nav class="foot-nav" aria-label="Legal"><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/refunds.html">Refunds</a><a href="/login" data-login>Log in</a></nav>
+  </footer>
+
+  <script>
+    // Start free trial goes to the Whop checkout (WHOP_CHECKOUT_URL through /config.js); without one it falls back to /login.
+    // A visitor with a studio session sees Open Studio instead of Log in (the session auth.js keeps in localStorage).
+    (function () {
+      var cfg = window.CS_CONFIG || {};
+      // The plan buttons in Pricing: each its own plan's checkout (cfg.plans), else the one checkout; the module refines it.
+      if (cfg.checkoutUrl) document.querySelectorAll('[data-trial]').forEach(function (a) { a.href = (cfg.plans && cfg.plans[a.dataset.plan]) || cfg.checkoutUrl; });
+      // Meta pixel (META_PIXEL_ID, live Worker only): PageView here, InitiateCheckout on Start free trial. The trial
+      // start itself happens on Whop's checkout, which reports it through the same pixel id set in Whop's dashboard.
+      if (cfg.metaPixelId) {
+        !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
+          if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0;
+          t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', cfg.metaPixelId);
+        fbq('track', 'PageView');
+        document.querySelectorAll('[data-trial]').forEach(function (a) { a.addEventListener('click', function () { fbq('track', 'InitiateCheckout'); }); });
+      }
+      // Affiliate links (?a= or ?ref=) are carried onto the checkout by the module below.
+      var signedIn = false;
+      try { var s = JSON.parse(localStorage.getItem('cs_session') || 'null'); signedIn = Boolean(s && s.refresh_token); } catch (e) {}
+      if (signedIn) {
+        var top = document.getElementById('login-link'); top.textContent = 'Open Studio'; top.href = '/app';
+        document.querySelectorAll('[data-login]').forEach(function (a) { a.textContent = 'Open Studio'; a.href = '/app'; });
+      }
+    })();
+  </script>
+  <script type="module">
+    // An affiliate's link: remember ?a= or ?ref= for 30 days and point Start free trial at a checkout that credits them.
+    // A visitor from an SEO guide (?from=seo) goes through Whop's "SEO pages" tracking link instead, unless an affiliate's link applies.
+    import { REF_KEY, currentRef, trialHref, SEO_KEY, SEO_TRIAL_URL, fromSeo } from '/shared/referral.js';
+    let stored = null;
+    try { stored = localStorage.getItem(REF_KEY); } catch (e) {}
+    const ref = currentRef(location.search, stored);
+    if (ref && ref.fresh) { try { localStorage.setItem(REF_KEY, JSON.stringify({ kind: ref.kind, code: ref.code, at: ref.at })); } catch (e) {} }
+    const cfg = window.CS_CONFIG || {};
+    let seoStored = null;
+    try { seoStored = localStorage.getItem(SEO_KEY); } catch (e) {}
+    const seo = fromSeo(location.search, seoStored);
+    if (seo && seo.fresh) { try { localStorage.setItem(SEO_KEY, JSON.stringify({ at: seo.at })); } catch (e) {} }
+    // Each plan button goes to its own plan (cfg.plans, pricing tiers §9.8): an affiliate's checkout with the promo code
+    // on monthly plans only, a partner's /go with the plan, an SEO visitor's tagged /go with the plan, else the plan.
+    const planHref = (plan) => {
+      const url = cfg.plans?.[plan] || cfg.checkoutUrl;
+      if (!url) return null;
+      return trialHref(url, ref, cfg.referralPromo, cfg.plans ? plan : null) || (seo && cfg.checkoutUrl ? `${SEO_TRIAL_URL}&plan=${plan}` : url);
+    };
+    const point = () => document.querySelectorAll('[data-trial]').forEach((a) => { const h = planHref(a.dataset.plan); if (h) a.href = h; });
+    point();
+
+    // Monthly or Yearly (the approved draft): swap each card's price, the line under it and the plan its button starts.
+    const BILL = {
+      month: { starter: { price: '$29.95', per: 'a month', sub: 'Billed every month.', plan: 'starter_month' }, pro: { price: '$49.95', per: 'a month', sub: 'Billed every month.', plan: 'pro_month' } },
+      // Yearly shows the month it comes to, rounded up so it never reads less than is paid, and the yearly total beside it
+      // (Christian, 2026-11-16).
+      year: { starter: { price: '$24.96', per: 'a month · $299.50 billed yearly', sub: '2 months free.', plan: 'starter_year' }, pro: { price: '$39.55', per: 'a month · $474.50 billed yearly', sub: 'Save 21%.', plan: 'pro_year' } },
+    };
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tabs = [...document.querySelectorAll('[data-bill]')];
+    const grid = document.getElementById('pr-grid');
+    // The price rolls to the new one like an odometer (Christian, 2026-11-17: "scroll down to the discounted price instead
+    // of refreshing"). Each digit is a 0 to 9 strip in a one-digit window, moved to its digit; the $ and the point stay
+    // put. [data-price] keeps the plain price for screen readers and the smoke tests; the strips are aria-hidden.
+    const odo = (el, text, animate) => {
+      const shape = text.replace(/\d/g, '0');
+      if (el.dataset.shape !== shape) {
+        el.dataset.shape = shape;
+        el.replaceChildren(...[...text].map((ch) => {
+          if (!/\d/.test(ch)) return Object.assign(document.createElement('span'), { className: 'odo-c', textContent: ch });
+          const win = Object.assign(document.createElement('span'), { className: 'odo-d' });
+          const strip = Object.assign(document.createElement('span'), { className: 'odo-s' });
+          for (let n = 0; n < 10; n++) strip.append(Object.assign(document.createElement('span'), { textContent: String(n) }));
+          win.append(strip);
+          return win;
+        }));
+        animate = false;
+      }
+      [...text].forEach((ch, k) => {
+        const strip = el.children[k].firstChild;
+        if (!strip || !/\d/.test(ch)) return;
+        strip.style.transitionDuration = animate ? '' : '0ms';
+        strip.style.transitionDelay = animate ? `${k * 45}ms` : '0ms';
+        strip.style.transform = `translateY(-${Number(ch) * 10}%)`;
+      });
+    };
+    for (const card of document.querySelectorAll('[data-card]')) odo(card.querySelector('.odo'), card.querySelector('[data-price]').textContent, false);
+    const roll = (bill) => {
+      for (const card of document.querySelectorAll('[data-card]')) {
+        const p = BILL[bill][card.dataset.card];
+        card.querySelector('[data-price]').textContent = p.price;
+        odo(card.querySelector('.odo'), p.price, !still);
+      }
+    };
+    const fill = (bill) => {
+      for (const card of document.querySelectorAll('[data-card]')) {
+        const p = BILL[bill][card.dataset.card];
+        card.querySelector('[data-per]').textContent = p.per;
+        card.querySelector('[data-sub]').textContent = p.sub;
+        card.querySelector('[data-plan]').dataset.plan = p.plan;
+      }
+      point();
+    };
+    const show = (i, focus) => {
+      const bill = tabs[i].dataset.bill;
+      tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(i === j)); t.tabIndex = i === j ? 0 : -1; });
+      grid.setAttribute('aria-labelledby', tabs[i].id);
+      if (focus) tabs[i].focus();
+      roll(bill);
+      const swaps = document.querySelectorAll('.pr-swap');
+      if (still) return fill(bill);
+      swaps.forEach((s) => s.classList.add('out'));
+      setTimeout(() => { fill(bill); swaps.forEach((s) => s.classList.remove('out')); }, 160);
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => { if (t.getAttribute('aria-selected') !== 'true') show(i); });
+      t.addEventListener('keydown', (e) => {
+        const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (d) { e.preventDefault(); show((i + d + tabs.length) % tabs.length, true); }
+      });
+    });
+  </script>
+  <script type="module" src="/landing.js"></script>
+</body>
+</html>

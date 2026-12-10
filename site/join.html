@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#BFBFBF">
+  <title>Create Studio · Join</title>
+  <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script>try { document.documentElement.dataset.look = localStorage.getItem('cs-theme') === 'midnight' ? 'midnight' : 'platinum'; } catch (e) { document.documentElement.dataset.look = 'platinum'; }</script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/liquid.css">
+  <script src="/config.js"></script>
+  <script type="module" src="/logo.js"></script>
+  <script type="module" src="/liquid.js"></script>
+</head>
+<body>
+  <div class="spot" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <section class="login">
+    <!-- Two rim-lit curves, kept to the corners and never behind the headline. The glow's filter covers the whole drawing, so no edge of the light is cut off. -->
+    <svg class="curves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><filter id="rim" filterUnits="userSpaceOnUse" x="-300" y="-300" width="2040" height="1500"><feGaussianBlur stdDeviation="7"/></filter></defs>
+      <g fill="none" stroke-linecap="round">
+        <path d="M -80 820 H 300 Q 420 820 420 940 V 1060" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="128" filter="url(#rim)"/>
+        <path d="M -80 820 H 300 Q 420 820 420 940 V 1060" stroke="#0A0A0B" stroke-width="124" transform="translate(4 6)"/>
+        <path d="M 1560 -20 H 1260 Q 1150 -20 1150 90 V 170 Q 1150 270 1250 270 H 1560" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="112" filter="url(#rim)"/>
+        <path d="M 1560 -20 H 1260 Q 1150 -20 1150 90 V 170 Q 1150 270 1250 270 H 1560" stroke="#0A0A0B" stroke-width="108" transform="translate(4 6)"/>
+      </g>
+    </svg>
+    <div class="l-top"><span class="logo"><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg><span class="word wide">Create Studio</span></span></div>
+    <div class="l-center">
+      <svg class="mark l-mark" width="64" height="64" aria-hidden="true"><use href="#mark"/></svg>
+      <h1 class="l-head wide"><span>The place to make</span><span class="metal plat">F*ck you money.</span></h1>
+      <p class="l-sub" id="hint">You've been invited to Create Studio.</p>
+      <div class="l-form">
+        <form id="join-form" hidden>
+          <div class="hint" id="join-email-fixed" hidden></div>
+          <label class="lbl" id="join-email-label"><span class="caps">Your email</span><input class="field" id="join-email" type="email" autocomplete="email"></label>
+          <label class="lbl"><span class="caps">Choose a password</span><input class="field" id="join-password" type="password" placeholder="10 or more characters" autocomplete="new-password" minlength="10" required></label>
+          <button class="btn plat" type="submit">Create my account</button>
+        </form>
+        <div class="msg" id="msg" role="alert"></div>
+      </div>
+    </div>
+    <div class="l-foot"><span></span><div class="caps l-quote" id="l-quote"></div></div>
+  </section>
+  <script type="module">
+    import { login } from '/auth.js';
+    import { QUOTES } from '/shared/quotes.js';
+    import { revealQuote } from '/reveal.js';
+    const $ = (id) => document.getElementById(id);
+    revealQuote($('l-quote'), QUOTES[Math.floor(Math.random() * QUOTES.length)]);
+    const token = location.hash.slice(1);
+    history.replaceState(null, '', '/join');
+    const post = async (path, body) => {
+      const res = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || 'Something went wrong. Try again');
+      return data;
+    };
+    let fixedEmail = null;
+    if (!token) {
+      $('msg').textContent = `This invite link is missing its code. Ask ${window.CS_CONFIG?.ownerName || 'the owner'} for a new one.`;
+    } else {
+      try {
+        const invite = await post('/api/join/check', { token });
+        fixedEmail = invite.email;
+        if (fixedEmail) {
+          $('join-email-label').hidden = true;
+          $('join-email-fixed').textContent = `Your account will use ${fixedEmail}`;
+          $('join-email-fixed').hidden = false;
+        } else $('join-email').required = true;
+        $('join-form').hidden = false;
+      } catch (err) { $('msg').textContent = err.message; }
+    }
+    $('join-form').addEventListener('submit', async (e) => {
+      e.preventDefault(); $('msg').textContent = '';
+      const password = $('join-password').value;
+      try {
+        const { email } = await post('/api/join', { token, email: fixedEmail || $('join-email').value.trim(), password });
+        await login(email, password);
+        location.replace('/app');
+      } catch (err) { $('msg').textContent = err.message; }
+    });
+  </script>
+</body>
+</html>

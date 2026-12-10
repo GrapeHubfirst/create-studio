@@ -1,0 +1,117 @@
+<!doctype html>
+<!-- Draft for lawyer review (PRD create-studio-subscription §13, WI-8). Facts (updated 2026-11-14): Cloudflare Web Analytics counts page visits with no cookies (Cloudflare adds its script at the edge, zone setting auto_install, since 2026-10-09); the home page loads the Meta pixel (index.html, META_PIXEL_ID, live Worker only); every public page and the login page load the Whop pixel from t.whop.tw (2026-11-15); the same pages load X's pixel rji9t from static.ads-twitter.com and keep ?twclid= in the cookie cs_twclid for 30 days, and the server sends X a SHA-256 hash of the email (with the click id, IP and browser at sign-up) when a trial starts or a plan is paid (worker/xconv.js, 2026-11-19); the signed-in studio, join, upload and share pages load neither; no other third-party scripts or fonts; browser storage listed in "Cookies and browser storage" matches web/auth.js, app.js, grid.js and the Whop sign-in cookie; the Archivo font is served from this site. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Privacy Policy · Create Studio</title>
+<link rel="canonical" href="https://trycreatestudio.app/privacy">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A0A0B">
+<link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/theme.css">
+<script type="module" src="/logo.js"></script>
+<!-- Whop pixel (business biz_8FKDLhhhkl0Z8j): page views for Whop dashboard, Websites. Pasted exactly as Whop gave it. -->
+<script>!function(w,d,s,u,n,a,b){if(w[n])return;a=w[n]={q:[],t:+new Date,s:[],o:u,track:function(){a.q.push([+new Date].concat([].slice.call(arguments)))},setScope:function(){a.s=[].slice.call(arguments).filter(function(x){return typeof x==="string"});a.q.push([+new Date,"setScope"].concat(a.s))},scope:function(){var c=[].slice.call(arguments);return{track:function(){a.q.push([+new Date].concat([].slice.call(arguments)).concat([{__scope:c}]))}}}};b=d.createElement(s);b.async=1;b.src=u+"/s.js";d.getElementsByTagName(s)[0].parentNode.insertBefore(b,d.getElementsByTagName(s)[0])}(window,document,"script","https://t.whop.tw","whop");whop.setScope("biz_8FKDLhhhkl0Z8j");whop.track("page");</script>
+<!-- X conversion tracking base code -->
+<script>
+!function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);
+},s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',
+a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');
+twq('config','rji9t');
+</script>
+<!-- End X conversion tracking base code -->
+<!-- Keeps X's ad click id (?twclid=) for 30 days, so a trial started later is credited to the ad (worker/xconv.js). -->
+<script>try{var x=new URLSearchParams(location.search).get('twclid');if(x&&/^[A-Za-z0-9_-]{1,200}$/.test(x))document.cookie='cs_twclid='+x+'; Path=/; Max-Age=2592000; SameSite=Lax; Secure'}catch(e){}</script>
+</head>
+<body>
+<div class="spot" aria-hidden="true"></div>
+<header class="doc-top"><a class="logo" href="/"><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg><span class="word wide">Create Studio</span></a></header>
+<main class="doc">
+<h1>Privacy Policy</h1>
+<p class="muted">Create Studio · Effective October 29, 2026 · Updated November 19, 2026</p>
+
+<p>Create Studio is a service run by Stonebridge Commerce LLC, a New Mexico limited liability company ("we", "us"). This policy explains what we collect when you use Create Studio at trycreatestudio.app and its connector for AI assistants such as Claude, ChatGPT and Codex, why, who else handles it, how long we keep it, and the choices you have. If you have a question, email <a href="mailto:support@trycreatestudio.app">support@trycreatestudio.app</a>.</p>
+
+<h2>Your work stays private</h2>
+<p>Your prompts, uploaded images, generated images and videos, and project names belong to you. Nobody on our team browses them. The app does not show one customer's work to anyone else, including us. We look at a specific item only if you ask us to help you with it, if the law requires it, or if we receive a report that the service is being used for something our Terms of Service forbid. We never use your work to train AI models and never use it in our own marketing.</p>
+
+<h2>What we collect</h2>
+<ul>
+  <li><strong>Your account from Whop.</strong> When you log in with Whop, Whop shares your Whop user ID, name, username, email address and profile picture with us.</li>
+  <li><strong>Your subscription status.</strong> From Whop we receive whether your subscription is active, when it renews, and whether it is set to cancel. We never receive or store your card details; Whop handles payment.</li>
+  <li><strong>Your API keys.</strong> The KIE, OpenAI and ElevenLabs keys you save are encrypted before they are stored. We show you only their last four characters, and we use them only to send the work you ask for to KIE, OpenAI and ElevenLabs.</li>
+  <li><strong>Your content.</strong> The prompts, settings, notes, reference images and project names you enter, and the images and videos the AI providers return.</li>
+  <li><strong>Your brands.</strong> For each brand you set up: its name, the text you paste or the files you add (PDF, TXT or MD), the text we read from those files, and its product photos. Your AI assistant reads them when it plans an ad for that brand.</li>
+  <li><strong>Usage records.</strong> What you generated, with which model, when, whether it succeeded, and what it cost on your provider account.</li>
+  <li><strong>Technical data.</strong> Like every website, our hosting provider receives your IP address and browser details when you visit, and keeps short-lived logs to run and protect the service.</li>
+  <li><strong>AI assistant connector data.</strong> If you connect Create Studio to an AI assistant such as Claude, ChatGPT or Codex, we store the sign-in tokens that let your assistant act on your account, and the actions it takes are recorded like any others.</li>
+</ul>
+
+<h2>How we use it</h2>
+<p>We use this information to run Create Studio for you: to log you in, check your subscription, send your prompts and images to the AI provider you choose, store and show your results, let your AI assistant work with your account when you connect it, keep the service secure, prevent abuse, answer your messages, and meet legal obligations. We do not sell your personal information and do not show you ads. To measure our ads on X, we tell X when someone who came from one starts a trial or pays, using a scrambled (hashed) copy of your email address, and at sign-up also X's ad click code and your IP address and browser; X uses them to match the sign-up to an ad.</p>
+<p>If you are in the European Economic Area or the United Kingdom, our legal bases are: performing our contract with you (running the service you subscribed to), our legitimate interests (security, abuse prevention and improving reliability), and compliance with the law.</p>
+
+<h2>Who else handles your data</h2>
+<p>We use these companies to provide the service. Each one handles your data only to do its part.</p>
+<table>
+  <tr><th>Company</th><th>What it does for Create Studio</th></tr>
+  <tr><td>Whop</td><td>Checkout, subscription billing, sales tax, and "Log in with Whop". Its pixel on our public pages and login page also tells Whop when someone visits a page, so we can see which pages and ads bring in customers.</td></tr>
+  <tr><td>Cloudflare</td><td>Hosts the website and stores your files and reference images. Its Web Analytics also counts visits to our pages (which page, where the visit came from, and the browser and country), without cookies and without identifying you.</td></tr>
+  <tr><td>X</td><td>On our public pages and login page: X's pixel tells X when someone visits, so we can measure our ads on X. X may set its own cookies for this. When a trial starts or a plan is paid, our server also tells X, with a hashed copy of your email (and at sign-up X's ad click code, your IP address and browser), so X can match it to an ad.</td></tr>
+  <tr><td>Meta</td><td>Only on our home page: Meta's pixel tells Meta when someone visits the page and clicks Start free trial, so we can measure our ads on Facebook and Instagram. Meta may set its own cookie for this.</td></tr>
+  <tr><td>Supabase</td><td>Hosts the database that holds your account, prompts, settings and records, and runs login sessions.</td></tr>
+  <tr><td>KIE.ai</td><td>Makes images, videos and songs from your prompts and reference images, under your own KIE account and its terms.</td></tr>
+  <tr><td>ElevenLabs</td><td>Reads your voiceover scripts aloud in the voice you pick, under your own ElevenLabs account and its terms.</td></tr>
+  <tr><td>OpenAI</td><td>Makes GPT images from your prompts and reference images, under your own OpenAI account and its terms.</td></tr>
+  <tr><td>Anthropic, OpenAI or the maker of your AI assistant</td><td>Only if you connect an AI assistant such as Claude, ChatGPT or Codex: what your assistant reads from or sends to Create Studio passes through the company that makes it (Anthropic for Claude, OpenAI for ChatGPT and Codex) under your own agreement with that company.</td></tr>
+</table>
+<p>We may also disclose information if the law requires it, to protect people from harm, or as part of a sale or merger of our business, in which case this policy continues to apply to it.</p>
+
+<h2>How long we keep it</h2>
+<ul>
+  <li>Generated images and videos, and the reference images you upload, are deleted automatically 30 days after they are created. Download anything you want to keep.</li>
+  <li>The characters you save and your brands' product photos are kept until you delete them. A PDF you add to a brand is deleted 30 days after you add it. The text of your brands, including the text read from a PDF, is kept with your account, even after you delete a file or a brand.</li>
+  <li>Your account, saved keys, prompts and usage records are kept while your account exists. If you ask us to delete your account, we delete them within 30 days, except records the law requires us to keep.</li>
+  <li>If your subscription ends, you can still view and download your files for the rest of their 30 days. We keep your account so you can come back unless you ask us to delete it.</li>
+  <li>Whop keeps its own payment records under its own policy.</li>
+</ul>
+
+<h2>Security</h2>
+<p>Everything travels over encrypted connections. Your API keys are encrypted with a key that is kept separately from the database, and each stored key only opens for the account it belongs to. Files are not public; each link is signed and expires. No system is perfectly secure, so please keep your Whop login safe and tell us right away if you think your account was used without you.</p>
+
+<h2>Your choices and rights</h2>
+<p>You can change or remove your saved keys under API keys at any time, disconnect your AI assistant in its own settings, and cancel your subscription in Whop. You can also ask us to:</p>
+<ul>
+  <li>tell you what personal information we hold about you and send you a copy;</li>
+  <li>correct it;</li>
+  <li>delete your account and its data;</li>
+  <li>stop or limit a particular use of it.</li>
+</ul>
+<p>Email <a href="mailto:support@trycreatestudio.app">support@trycreatestudio.app</a> from the email address on your account and we will answer within 30 days. We will not treat you differently for using these rights. If you are in the EEA or UK and are not satisfied with our answer, you may complain to your local data protection authority. California residents: we do not sell or share personal information as those words are defined in California law, and we do not use sensitive personal information to infer anything about you.</p>
+
+<h2>Cookies and browser storage</h2>
+<p>Our pages are counted by Cloudflare Web Analytics, which uses no cookies and does not identify you. Our home page also loads Meta's pixel to measure our ads, and Meta may set a cookie (named _fbp) when you visit it; you can block it in your browser or in your Facebook ad settings. Our public pages and login page load Whop's pixel, which tells Whop about the visit; you can block it in your browser. The same pages load X's pixel to measure our ads on X, and X may set its own cookies; when you arrive from an ad on X, we also keep X's ad click code in a cookie (named cs_twclid) for 30 days so a trial you start later is credited to that ad. You can block these in your browser or in your X ad settings. The signed-in studio sets no advertising cookies. Beyond that, Create Studio stores only what it needs to work in your own browser:</p>
+<table>
+  <tr><th>Item</th><th>Why</th><th>How long</th></tr>
+  <tr><td>Login session</td><td>Keeps you logged in.</td><td>Until you log out.</td></tr>
+  <tr><td>Whop sign-in cookie</td><td>Protects the "Log in with Whop" step from being forged.</td><td>Ten minutes.</td></tr>
+  <tr><td>Display choices</td><td>Remembers your light or dark theme, grid size, Dashboard sort order and similar settings.</td><td>Until you clear them.</td></tr>
+  <tr><td>Image shape cache</td><td>Remembers each image's shape so the grid loads without jumping.</td><td>Until you clear it.</td></tr>
+</table>
+<p>These are strictly necessary for the service or remember choices you made, so we do not ask for consent to them. Clearing your browser's site data removes them and logs you out.</p>
+
+<h2>Children</h2>
+<p>Create Studio is for adults. You must be at least 18 to use it, and we do not knowingly collect information from anyone younger.</p>
+
+<h2>Where your data is processed</h2>
+<p>We are based in the United States, and our providers process data in the United States and other countries. When data leaves the EEA or UK, it is protected by our providers' standard contractual clauses or other approved safeguards.</p>
+
+<h2>Changes to this policy</h2>
+<p>If we change this policy, we will update the date at the top. If a change is significant, we will tell you in the app or by email before it takes effect.</p>
+
+<h2>Contact</h2>
+<p>Stonebridge Commerce LLC, New Mexico, United States · <a href="mailto:support@trycreatestudio.app">support@trycreatestudio.app</a></p>
+<p class="muted"><a href="/terms.html">Terms of Service</a> · <a href="/refunds.html">Refund Policy</a></p>
+</main>
+</body>
+</html>

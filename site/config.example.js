@@ -1,0 +1,2 @@
+// Copy to site/config.js and fill in your own values. config.js is git-ignored.
+window.CS_CONFIG={"supabaseUrl":"https://YOUR_PROJECT.supabase.co","publishableKey":"YOUR_SUPABASE_PUBLISHABLE_KEY","ownerName":"YOUR_NAME","whop":true,"checkoutUrl":"https://whop.com/checkout/YOUR_PLAN","metaPixelId":"","referralPromo":"","plans":{"starter_month":"","starter_year":"","pro_month":"","pro_year":""},"promoPlans":["starter_month","pro_month"]};

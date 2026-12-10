@@ -1,0 +1,444 @@
+{
+ "Alfa Slab One": {
+  "id": "alfa-slab-one",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Amatic SC": {
+  "id": "amatic-sc",
+  "weight": 700,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Anton": {
+  "id": "anton",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Bangers": {
+  "id": "bangers",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "CapCut Sans Text": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Resources/Font/SystemFont/CapCutSansText-Regular.otf",
+  "file": "CapCut-Sans-Text.otf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "inter",
+   "weight": 400,
+   "style": "normal"
+  }
+ },
+ "CapCut Sans Text Medium": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Resources/Font/SystemFont/CapCutSansText-Medium.otf",
+  "file": "CapCutSansText-Medium.otf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "inter",
+   "weight": 500,
+   "style": "normal"
+  }
+ },
+ "Metropolis Medium": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Resources/Font/SystemFont/en.ttf",
+  "file": "Metropolis-Medium.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "metropolis",
+   "weight": 500,
+   "style": "normal",
+   "caps": false,
+   "scale": 1
+  }
+ },
+ "Coiny": {
+  "id": "coiny",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Corben": {
+  "id": "corben",
+  "weight": 700,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "DynaPuff SemiBold": {
+  "id": "dynapuff",
+  "weight": 600,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Inter Black": {
+  "id": "inter",
+  "weight": 900,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Italianno": {
+  "id": "italianno",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Larken Black": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7041170248619266562/785b30f8e52cc605fd44c36b955984ca/tmplarken-black.otf",
+  "file": "Larken-Black.otf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "fraunces",
+   "weight": 900,
+   "style": "normal",
+   "caps": false,
+   "scale": 0.95
+  }
+ },
+ "Montserrat": {
+  "id": "montserrat",
+  "weight": 700,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Montserrat Light": {
+  "id": "montserrat",
+  "weight": 300,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Noto Sans": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Resources/Font/SystemFont/NotoSans-Regular.ttf",
+  "file": "Noto-Sans.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "noto-sans",
+   "weight": 400,
+   "style": "normal",
+   "caps": false,
+   "scale": 1
+  }
+ },
+ "Oswald": {
+  "id": "oswald",
+  "weight": 700,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Playfair Display": {
+  "id": "playfair-display",
+  "weight": 700,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Poppins": {
+  "id": "poppins",
+  "weight": 700,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Public Sans": {
+  "id": "public-sans",
+  "weight": 400,
+  "style": "italic",
+  "caps": false,
+  "scale": 1
+ },
+ "RoundedBlock": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7589662966216232209/fc3a4fc177577d04b1b56150f35abdc1/font.ttf",
+  "file": "RoundedBlock.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "baloo-2",
+   "weight": 800,
+   "style": "normal",
+   "caps": false,
+   "scale": 1.1
+  }
+ },
+ "Rubik": {
+  "id": "rubik",
+  "weight": 700,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Sigmar One": {
+  "id": "sigmar-one",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "Source Serif 4 18pt": {
+  "id": "source-serif-4",
+  "weight": 700,
+  "style": "italic",
+  "caps": false,
+  "scale": 1
+ },
+ "Stilu": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7203606112564679170/2dea4f5ac6915caa43729d2f1ac7d17e/Stilu-Regular.otf",
+  "file": "Stilu.otf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "dm-sans",
+   "weight": 400,
+   "style": "normal",
+   "caps": false,
+   "scale": 1
+  }
+ },
+ "Bounce House": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7517472522669935888/3c54bb8fcd6090f22721efcfac44b01f/BounceHouse-Regular.otf",
+  "file": "Bounce-House.otf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "chewy",
+   "weight": 400,
+   "style": "normal",
+   "caps": false,
+   "scale": 0.85
+  }
+ },
+ "HFNovaStriker Med": {
+  "id": "jost",
+  "weight": 500,
+  "style": "normal",
+  "caps": false,
+  "scale": 1.05
+ },
+ "Kiln Sans Regular": {
+  "id": "barlow-condensed",
+  "weight": 700,
+  "style": "normal",
+  "caps": true,
+  "scale": 0.95
+ },
+ "Prohibition Rough": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7450029175169094161/a5170bdb92c29d15169a262e25283888/Prohibition-Rough.otf",
+  "file": "Prohibition-Rough.otf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "barlow-condensed",
+   "weight": 700,
+   "style": "normal",
+   "caps": true,
+   "scale": 1.05
+  }
+ },
+ "Uninsta Heavy": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7444834004072665617/d303a4dcdbae2c408bf5270cd25dd0fd/Uninsta-Heavy.otf",
+  "file": "Uninsta-Heavy.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "rubik",
+   "weight": 900,
+   "style": "normal",
+   "caps": false,
+   "scale": 0.9
+  }
+ },
+ "ZY Aurora": {
+  "id": "comic-neue",
+  "weight": 700,
+  "style": "normal",
+  "caps": false,
+  "scale": 1.2
+ },
+ "ZY Cherish": {
+  "id": "righteous",
+  "weight": 400,
+  "style": "normal",
+  "caps": true,
+  "scale": 1.05
+ },
+ "ZY Coconut": {
+  "id": "six-caps",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1.15
+ },
+ "ZY Elegant": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7324166362207621633/ca111c194b37b601cd9b63d0960e3dbd/ZY Elegant.ttf",
+  "file": "ZY-Elegant.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "lexend",
+   "weight": 900,
+   "style": "normal",
+   "caps": true,
+   "scale": 1
+  }
+ },
+ "ZY Eternity": {
+  "id": "fontdiner-swanky",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1.15
+ },
+ "ZY Fearless": {
+  "id": "gochi-hand",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 0.95
+ },
+ "ZY Fervent": {
+  "id": "oswald",
+  "weight": 700,
+  "style": "normal",
+  "caps": true,
+  "scale": 1
+ },
+ "ZY Frank": {
+  "id": "lexend-giga",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1
+ },
+ "ZY Lullaby": {
+  "id": "indie-flower",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1.1
+ },
+ "ZY Modern": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7347670651626328577/3c41738a2b446b6b4ff378ee2ad1380f/ZY Modern.ttf",
+  "file": "ZY-Modern.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "passion-one",
+   "weight": 700,
+   "style": "normal",
+   "caps": true,
+   "scale": 1.15
+  }
+ },
+ "ZY Oliver": {
+  "id": "rubik",
+  "weight": 800,
+  "style": "italic",
+  "caps": false,
+  "scale": 1.05
+ },
+ "ZY Passion": {
+  "id": "poppins",
+  "weight": 600,
+  "style": "normal",
+  "caps": false,
+  "scale": 0.85
+ },
+ "ZY Radiance": {
+  "id": "poppins",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1.1
+ },
+ "ZY Resolute": {
+  "id": "bungee-outline",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1.2
+ },
+ "ZY Resolve": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7317175475195875841/fd0abbc893e9f764731fbe49080752a0/ZY Resolve.ttf",
+  "file": "ZY-Resolve.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "lexend",
+   "weight": 900,
+   "style": "normal",
+   "caps": true,
+   "scale": 0.85
+  }
+ },
+ "ZY Silhouette": {
+  "id": "jost",
+  "weight": 300,
+  "style": "normal",
+  "caps": false,
+  "scale": 1.05
+ },
+ "ZY Superb": {
+  "id": "reenie-beanie",
+  "weight": 400,
+  "style": "normal",
+  "caps": false,
+  "scale": 1.15
+ },
+ "ZY Trend": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7347670845185069569/f75971fd350e20d5ecae55a02a70994f/ZY Trend.ttf",
+  "file": "ZY-Trend.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "saira-condensed",
+   "weight": 800,
+   "style": "normal",
+   "caps": true,
+   "scale": 1.05
+  }
+ },
+ "ZY Vigorous": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7322372193738822145/c1e24586f4b8728ef59078f6ce03cd09/ZY Vigorous.ttf",
+  "file": "ZY-Vigorous.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "manrope",
+   "weight": 700,
+   "style": "normal",
+   "caps": true,
+   "scale": 0.95
+  }
+ },
+ "ZY Vigour": {
+  "src": "C:/Users/YOUR_USER/AppData/Local/CapCut/User Data/Cache/effect/7340906771109646849/1fe8c7a080c36b8ab84f8c164d4dcd07/ZY Vigour.ttf",
+  "file": "ZY-Vigour.ttf",
+  "caps": false,
+  "scale": 1,
+  "fallback": {
+   "id": "oswald",
+   "weight": 700,
+   "style": "normal",
+   "caps": true,
+   "scale": 0.9
+  }
+ }
+}

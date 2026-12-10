@@ -1,0 +1,17 @@
+node_modules/
+__pycache__/
+.venv/
+*.log
+*.err
+*.bak
+.env*
+# secrets / personal data
+site/config.js
+server/keys.json
+server/data.json
+server/local-claims.json
+*.local.md
+desktop/root.json
+desktop/dist/
+desktop/installer/
+*.mp4

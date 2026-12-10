@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#BFBFBF">
+  <title>Create Studio</title>
+  <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script>try { document.documentElement.dataset.look = localStorage.getItem('cs-theme') === 'midnight' ? 'midnight' : 'platinum'; } catch (e) { document.documentElement.dataset.look = 'platinum'; }</script>
+  <script>(function () { try {
+    var CUTOFF = 1794448189, KEY = 'cs-forced';
+    if (localStorage.getItem(KEY) === String(CUTOFF)) return;
+    var s = JSON.parse(localStorage.getItem('cs_session') || 'null'), t = 0;
+    if (s && s.access_token) {
+      var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      (p.amr || []).forEach(function (a) { t = Math.max(t, a.timestamp || 0); });
+      if (!t || t < CUTOFF) { localStorage.removeItem('cs_session'); localStorage.setItem(KEY, String(CUTOFF)); localStorage.setItem('cs-returning', '1'); location.replace('/login'); return; }
+    }
+    localStorage.setItem(KEY, String(CUTOFF));
+  } catch (e) {} })();</script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/liquid.css">
+  <script src="/config.js"></script>
+  <script type="module" src="/logo.js"></script>
+  <script type="module" src="/liquid.js"></script>
+</head>
+<body>
+  <div class="spot" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="sub-banner" id="sub-banner" role="alert" hidden></div>
+  <header class="topbar">
+    <a class="logo" href="#image" aria-label="Create Studio"><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg><span class="word wide">Create Studio</span></a>
+    <nav class="tabs" aria-label="Sections">
+      <button class="tab" data-tab="image">Image</button>
+      <button class="tab" data-tab="video">Video</button>
+      <button class="tab" data-tab="audio">Audio</button>
+      <button class="tab" data-tab="library">Library</button>
+      <button class="tab" data-tab="clean">Clean</button>
+      <button class="tab" data-tab="dashboard" id="tab-dashboard" hidden>Dashboard</button>
+      <button class="tab" data-tab="brands" id="tab-brands" hidden>Brands</button>
+      <button class="tab" data-tab="swipe" id="tab-swipe" hidden>Swipe</button>
+      <button class="tab" data-tab="plan" id="tab-plan" hidden>Plan</button>
+      <button class="tab" data-tab="edit" id="tab-edit" hidden>Video Editing</button>
+      <button class="tab" data-tab="uploader" id="tab-uploader" hidden>Ad Uploader</button>
+      <button class="tab" data-tab="admin" id="tab-admin" hidden>Admin</button>
+    </nav>
+    <div class="top-right">
+      <div class="listen" id="listen" role="status" tabindex="0" data-state="off" aria-label="Your AI is not listening" aria-describedby="listen-tip" hidden>
+        <i aria-hidden="true"></i><span class="listen-long" id="listen-long" data-wide="Your AI is not listening" aria-hidden="true">Your AI is not listening</span><span class="listen-short" id="listen-short" data-wide="Not listening" aria-hidden="true">Not listening</span>
+        <div class="top-tip" id="listen-tip" role="tooltip"><strong id="listen-tip-title">Your AI is not listening</strong><span id="listen-tip-text">Type next in your AI chat, or click the button here. If nothing starts, in your AI chat type: check requests</span></div>
+      </div>
+      <div class="auto" id="auto" hidden>
+        <button class="auto-switch" id="auto-mode" type="button" role="switch" aria-checked="false" aria-label="Auto mode" aria-describedby="auto-tip"><span>Auto mode</span><span class="auto-track" aria-hidden="true"><i></i></span></button>
+        <div class="top-tip" id="auto-tip" role="tooltip"><strong>Auto mode</strong><span>Every step after the plan is approved automatically. You say yes to the plan once, and your AI agent makes, checks and edits the rest. It works in the Plan tab and in your AI chat.</span></div>
+      </div>
+      <div class="account">
+        <button class="avatar" id="avatar" aria-haspopup="dialog" aria-expanded="false" aria-label="Account"></button>
+        <div class="acct" id="account-menu" role="dialog" aria-label="Your membership" hidden>
+          <div class="card">
+            <div class="t"><span class="nm">Create Studio</span><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg></div>
+            <span class="chip" aria-hidden="true"></span>
+            <span class="plan-name" id="acct-plan" hidden></span>
+            <div class="b"><span class="nm who" id="who"></span><span class="since" id="member-since" hidden>Member since<b id="member-year"></b></span></div>
+          </div>
+          <div class="rows">
+            <div><span>KIE balance</span><b id="acct-kie">…</b></div>
+            <p class="acct-note" id="acct-kie-note" hidden></p>
+            <div id="acct-openai-row" hidden><span id="acct-openai-label">OpenAI balance</span><b id="acct-openai">…</b></div>
+            <p class="acct-note" id="acct-openai-note" hidden></p>
+            <span class="sep" aria-hidden="true"></span>
+            <button id="acct-setup" hidden><span>Finish setup</span><span class="chev">›</span></button>
+            <button id="acct-upgrade" hidden><span>Upgrade</span><span class="chev">›</span></button>
+            <button id="set-openai" hidden><span>Update OpenAI balance</span><span class="chev">›</span></button>
+            <button id="open-admin" hidden><span>Admin</span><span class="chev">›</span></button>
+            <button id="open-keys" hidden><span>API keys</span><span class="chev">›</span></button>
+            <button id="open-settings" hidden><span>Settings</span><span class="chev">›</span></button>
+            <button id="open-affiliate" hidden><span>Affiliate</span><span class="chev">›</span></button>
+            <button id="hide-brands" hidden><span>Hide brands</span><span class="chev">›</span></button>
+            <button id="open-videos"><span>Tutorial videos</span><span class="chev">›</span></button>
+            <button id="open-tutorial"><span>Show tutorial</span><span class="chev">›</span></button>
+            <button id="logout"><span>Log out</span><span></span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+  <main>
+    <div class="phead" id="phead">
+      <div><h1 class="wide" id="ph-title"></h1><div class="meta" id="ph-meta"></div><div class="meta note" id="ph-note" hidden>Every download comes out with the AI tags removed.</div><div class="meta note" id="ph-note-skills" hidden>Your AI agent has trained prompt skills for realistic and animated ads.</div></div>
+      <div class="ph-right">
+        <div class="ph-qotd"><div class="ph-quote-label">Quote of the day</div><div class="ph-quote" id="ph-quote"></div></div>
+        <div class="ph-tools">
+          <button class="pill-btn ghost tut-btn" id="ph-tutorial" type="button" hidden><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Watch tutorial</button>
+          <button class="pill-btn ghost clear-all" id="clear-all" type="button" hidden>Clear all</button>
+          <div class="zoom" id="zoom" title="Tile size">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M8 12h8M11 17h2"/></svg>
+            <input type="range" id="zoom-range" min="1" max="5" step="1" value="3" aria-label="Tile size">
+          </div>
+        </div>
+      </div>
+    </div>
+    <section id="page-create">
+      <div class="hero" id="hero" hidden>
+        <h1 class="wide" id="hero-title"></h1>
+        <p id="hero-note"></p>
+      </div>
+      <div class="grid" id="create-grid" aria-live="polite"></div>
+      <div class="sentinel" id="create-sentinel"></div>
+    </section>
+    <section id="page-library" hidden>
+      <div class="library-bar">
+        <div class="segmented" id="lib-kind">
+          <button data-kind="all" class="on">All</button><button data-kind="image">Images</button><button data-kind="video">Videos</button><button data-kind="audio">Audio</button>
+        </div>
+        <div class="dash-tools">
+          <div class="segmented" id="lib-order">
+            <button data-order="new" class="on">Most recent</button><button data-order="old">Oldest</button>
+          </div>
+          <button class="pill-btn ghost" id="lib-upload" type="button">Upload photos</button>
+          <input type="file" id="lib-file" multiple accept="image/png,image/jpeg,image/webp" hidden>
+        </div>
+      </div>
+      <div class="grid" id="library-grid"></div>
+      <div class="sentinel" id="library-sentinel"></div>
+    </section>
+    <section id="page-clean" hidden>
+      <div class="clean-drop" id="clean-drop">
+        <p>Drop images or videos here, or choose files</p>
+        <button class="pill-btn primary" id="clean-choose" type="button">Choose files</button>
+        <input type="file" id="clean-input" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,.mov" hidden>
+        <span class="clean-note">Files are cleaned on this computer and never uploaded. Pixels and frames are not changed.</span>
+      </div>
+      <div class="clean-list" id="clean-list"></div>
+    </section>
+    <section id="page-dashboard" hidden>
+      <div id="dash-projects">
+        <div class="library-bar"><span></span><div class="dash-tools"><button class="pill-btn ghost" id="dash-hide" hidden>Hide brands</button></div></div>
+        <div class="empty-note" id="dash-empty" hidden></div>
+        <div class="project-grid" id="project-grid"></div>
+      </div>
+      <div id="dash-project" hidden>
+        <div class="library-bar">
+          <div class="dash-head"><button class="pill-btn ghost" id="dash-back">← All projects</button><h2 id="dash-title"></h2></div>
+          <div class="dash-tools">
+            <div class="segmented" id="dash-page">
+              <button data-page="main" class="on">First versions</button><button data-page="redos">Regenerated</button>
+            </div>
+            <button class="pill-btn ghost" id="dash-sort">Sort in order</button>
+            <button class="pill-btn ghost" id="dash-select" aria-pressed="false">Select</button>
+            <button class="pill-btn ghost" id="dash-zip">Download zip</button>
+            <button class="pill-btn ghost" id="dash-edit">Open in editor</button>
+            <button class="pill-btn ghost danger" id="dash-delete">Delete project</button>
+          </div>
+        </div>
+        <div class="grid" id="dash-grid"></div>
+        <div class="empty-note" id="dash-grid-empty" hidden>Nothing here yet.</div>
+      </div>
+    </section>
+    <section id="page-brands" hidden></section>
+    <section id="page-swipe" hidden></section>
+    <section id="page-plan" hidden></section>
+    <section id="page-edit" hidden></section>
+    <section id="page-uploader" hidden></section>
+    <section id="page-admin" hidden>
+      <div class="library-bar">
+        <div class="segmented" id="admin-view">
+          <button data-view="people" class="on">People</button><button data-view="libraries">Libraries</button><button data-view="partners">Partners</button><button data-view="support" id="admin-support-btn">Support</button>
+        </div>
+      </div>
+      <div id="admin-libraries" hidden>
+        <div id="admin-lib-list">
+          <div class="people-wrap">
+            <table class="people">
+              <thead><tr><th>Person</th><th>Role</th><th></th></tr></thead>
+              <tbody id="lib-people-rows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div id="admin-lib-person" hidden>
+          <div class="library-bar">
+            <div class="dash-head"><button class="pill-btn ghost" id="admin-lib-back">← Everyone</button><h2 id="admin-lib-title"></h2></div>
+            <div class="dash-tools">
+              <div class="segmented" id="admin-lib-kind">
+                <button data-kind="all" class="on">All</button><button data-kind="image">Images</button><button data-kind="video">Videos</button><button data-kind="audio">Audio</button>
+              </div>
+              <div class="segmented" id="admin-lib-order">
+                <button data-order="new" class="on">Most recent</button><button data-order="old">Oldest</button>
+              </div>
+            </div>
+          </div>
+          <div class="grid" id="admin-lib-grid"></div>
+          <div class="sentinel" id="admin-lib-sentinel"></div>
+        </div>
+      </div>
+      <div id="admin-people">
+      <form class="invite" id="invite-form">
+        <input class="field" id="invite-email" type="email" placeholder="Their email (optional)">
+        <input class="field" id="invite-name" maxlength="60" placeholder="Who it's for (optional)">
+        <button class="pill-btn primary" type="submit">Make invite link</button>
+      </form>
+      <div class="invite-link" id="invite-result" hidden>
+        <input class="field" id="invite-link" readonly>
+        <button class="pill-btn ghost" id="invite-copy" type="button">Copy</button>
+        <p id="invite-note"></p>
+      </div>
+      <div class="admin-msg" id="admin-msg"></div>
+      <div class="invites-wrap" id="invites-wrap" hidden>
+        <h3>Invites not used yet</h3>
+        <div class="people-wrap">
+          <table class="people">
+            <thead><tr><th>For</th><th>Made</th><th>Expires</th><th></th></tr></thead>
+            <tbody id="invite-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="people-wrap">
+        <table class="people">
+          <thead><tr><th>Person</th><th>Role</th><th>Spent this month</th><th>Monthly limit</th><th></th></tr></thead>
+          <tbody id="people-rows"></tbody>
+        </table>
+      </div>
+      </div>
+      <!-- Partners (PRD create-studio-affiliates): Whop pays its affiliates; hand-paid partners are paid by the owner. -->
+      <div id="admin-support" hidden>
+        <div class="library-bar">
+          <p class="partners-rate" id="support-count"></p>
+          <div class="dash-tools">
+            <div class="segmented" id="support-filter">
+              <button data-show="open" class="on">Open</button><button data-show="all">All</button>
+            </div>
+          </div>
+        </div>
+        <div class="people-wrap">
+          <table class="people support-table">
+            <thead><tr><th>When</th><th>Kind</th><th>From</th><th>Message</th><th>Where</th><th></th></tr></thead>
+            <tbody id="support-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="admin-partners" hidden>
+        <p class="partners-rate" id="partners-rate"></p>
+        <div class="admin-msg" id="partners-msg"></div>
+        <h3>Affiliates (Whop pays them)</h3>
+        <form class="invite" id="creator-form">
+          <input class="field" id="creator-username" maxlength="41" placeholder="A creator's Whop username" required>
+          <button class="pill-btn primary" type="submit">Add creator</button>
+        </form>
+        <div class="people-wrap">
+          <table class="people">
+            <thead><tr><th>Whop username</th><th>Who</th><th>Paying customers</th><th>Earned</th><th>Link</th></tr></thead>
+            <tbody id="affiliate-rows"></tbody>
+          </table>
+        </div>
+        <h3>Hand-paid partners (you pay them)</h3>
+        <form class="invite" id="handpaid-form">
+          <input class="field" id="handpaid-name" maxlength="60" placeholder="Name" required>
+          <input class="field" id="handpaid-code" maxlength="31" placeholder="Link code, like adam" required>
+          <input class="field" id="handpaid-rate" type="number" min="1" max="100" step="0.5" placeholder="Rate %" value="30">
+          <button class="pill-btn primary" type="submit">Add partner</button>
+        </form>
+        <div class="people-wrap">
+          <table class="people">
+            <thead><tr><th>Partner</th><th>Rate</th><th>Paying customers</th><th>Paid this month</th><th>You owe this month</th><th>You owe in total</th><th>Link</th><th></th></tr></thead>
+            <tbody id="handpaid-rows"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+  <div class="composer" id="composer" hidden></div>
+  <div class="modal-backdrop" id="regen-modal" hidden>
+    <form class="modal" id="regen-form">
+      <strong>Regenerate <span id="regen-clip"></span></strong>
+      <p>Any changes? Leave this empty to run the same prompt again.</p>
+      <textarea class="field area" id="regen-note" maxlength="2000" rows="4" placeholder="For example: have him look at the camera"></textarea>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="regen-cancel">Cancel</button><button class="pill-btn primary" type="submit">Regenerate</button></div>
+      <div class="msg" id="regen-msg"></div>
+    </form>
+  </div>
+  <!-- A customer's API keys: add, replace or remove each one. A saved key shows only its last 4 characters. The same route
+       as the first-run setup (setup.js). -->
+  <div class="modal-backdrop" id="keys-modal" hidden>
+    <form class="modal settings" id="keys-form">
+      <div class="modal-head"><strong>API keys</strong><button type="button" class="modal-x" id="keys-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+      <p>Your KIE key runs every video, image and song. The other two are optional extras you can add any time. Each company bills you directly. Each key is checked when you save it, stored encrypted, and never shown again in full. <a href="/keys-guide.html" target="_blank" rel="noopener">Step-by-step guide to getting your keys</a>. <a id="keys-video" target="_blank" rel="noopener" hidden>Watch how to get your keys.</a></p>
+      <div class="key-row">
+        <div class="key-head"><label class="key-label" for="kie-key">KIE key</label><span class="muted" id="kie-last4"></span><button type="button" class="link-btn" data-remove="kie" hidden>Remove</button></div>
+        <input class="field" id="kie-key" type="password" placeholder="Paste your KIE key" autocomplete="off">
+        <p class="hint">Required. Makes every video, image and song. <a href="/keys-guide.html#kie" target="_blank" rel="noopener">How to make it</a></p>
+      </div>
+      <div class="key-row">
+        <div class="key-head"><label class="key-label" for="openai-key">OpenAI key</label><span class="muted" id="openai-last4"></span><button type="button" class="link-btn" data-remove="openai" hidden>Remove</button></div>
+        <input class="field" id="openai-key" type="password" placeholder="Paste your OpenAI key" autocomplete="off">
+        <p class="hint">Optional. Unlocks Low, Medium and High fidelity on GPT images. <a href="/keys-guide.html#openai" target="_blank" rel="noopener">How to make it</a></p>
+      </div>
+      <div class="key-row">
+        <div class="key-head"><label class="key-label" for="elevenlabs-key">ElevenLabs key</label><span class="muted" id="elevenlabs-last4"></span><button type="button" class="link-btn" data-remove="elevenlabs" hidden>Remove</button></div>
+        <input class="field" id="elevenlabs-key" type="password" placeholder="Paste your ElevenLabs key" autocomplete="off">
+        <p class="hint">Optional. For voiceovers, in any voice on your ElevenLabs account, including ones you clone. <a href="/keys-guide.html#elevenlabs" target="_blank" rel="noopener">How to make it</a></p>
+      </div>
+      <div class="key-row" id="keys-higgsfield">
+        <div class="key-head"><span class="key-label">Higgsfield</span></div>
+        <p class="hint">Optional. Higgsfield has no key to paste. To spend your Higgsfield credits, you connect it to your AI agent. <button type="button" class="link-btn" id="keys-higgs-how">Show me how</button></p>
+      </div>
+      <div class="msg" id="keys-msg"></div>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="keys-close">Close</button><button class="pill-btn primary" type="submit">Save keys</button></div>
+    </form>
+  </div>
+  <!-- Pasting over a saved key asks first (keys-form submit in app.js). -->
+  <div class="modal-backdrop" id="replace-modal" hidden>
+    <div class="modal" role="alertdialog" aria-labelledby="replace-title" aria-describedby="replace-text">
+      <strong id="replace-title">Replace your key?</strong>
+      <p id="replace-text"></p>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="replace-cancel">Cancel</button><button type="button" class="pill-btn primary" id="replace-ok">Replace</button></div>
+    </div>
+  </div>
+  <!-- Turning Auto mode on asks first, every time (the switch's click in app.js; D-84). Turning it off does not. -->
+  <div class="modal-backdrop" id="auto-modal" hidden>
+    <div class="modal" role="alertdialog" aria-labelledby="auto-title" aria-describedby="auto-text auto-risk">
+      <strong id="auto-title">Turn on Auto mode?</strong>
+      <p id="auto-text">With Auto mode on, every step after the plan is approved automatically. You say yes to the plan once. Then your AI agent makes the voice, the characters, the start frames and the clips, checks each one itself, and edits the ad.</p>
+      <p id="auto-risk">This works in the Plan tab and in your AI chat. It is faster, but it can make more mistakes, because your AI checks each step instead of you.</p>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="auto-cancel">Cancel</button><button type="button" class="pill-btn primary" id="auto-ok">Turn on Auto mode</button></div>
+    </div>
+  </div>
+  <!-- The offer (PRD create-studio-pricing-tiers §9.7, the approved draft web/drafts/offer.html): a Starter out of ads
+       sees Pro on their interval and, behind the link, the two packs; #upgrade (the Auto switch, the card's Upgrade)
+       shows Pro alone. app.js fills it (openOffer) and buttons get their Whop link from POST /api/billing/checkout. -->
+  <div class="modal-backdrop" id="offer-modal" hidden>
+    <div class="modal of-modal" role="dialog" aria-modal="true" aria-labelledby="of-title" aria-describedby="of-then">
+      <strong id="of-title">You've used your 40 ads this month.</strong>
+      <button type="button" class="link-btn of-close" id="of-close">Close</button>
+      <div class="of-offer">
+        <p class="of-line" id="of-line"></p>
+        <p class="of-then" id="of-then"></p>
+        <button type="button" class="pill-btn primary of-go" id="of-go">Upgrade to Pro</button>
+      </div>
+      <button type="button" class="link-btn of-alt" id="of-alt" aria-expanded="false" aria-controls="of-packs">No, I'd rather pay one time instead</button>
+      <div class="of-packs" id="of-packs" hidden>
+        <button type="button" class="pill-btn ghost of-pack" data-buy="pack20" aria-label="20 more ads for $10"><span>20 more ads</span><b>$10</b></button>
+        <button type="button" class="pill-btn ghost of-pack" data-buy="pack50" aria-label="50 more ads for $20"><span>50 more ads</span><b>$20</b></button>
+      </div>
+      <p class="of-note" id="of-note">Extra ads never expire. Your 40 come back on the 1st.</p>
+    </div>
+  </div>
+  <!-- Cancelling (Christian, 2026-11-17; worker/retention.js): "Are you sure?" with Pause, then one save offer at a time.
+       Stay is always the big highlighted button on the left; leaving is the small plain one. app.js draws each step from
+       GET /api/billing/cancel. Escape and a click outside keep the plan. -->
+  <div class="modal-backdrop" id="cancel-modal" hidden>
+    <div class="modal cx-modal" role="dialog" aria-modal="true" aria-labelledby="cx-title" aria-describedby="cx-line">
+      <strong id="cx-title"></strong>
+      <p id="cx-line"></p>
+      <p class="cx-pause-line" id="cx-pause-line" hidden></p>
+      <div class="cx-actions">
+        <button type="button" class="pill-btn primary cx-stay" id="cx-stay"></button>
+        <button type="button" class="pill-btn ghost cx-pause" id="cx-pause" hidden>Pause for a month</button>
+        <button type="button" class="cx-leave" id="cx-leave"></button>
+      </div>
+      <div class="msg" id="cx-msg" role="status"></div>
+    </div>
+  </div>
+  <!-- A customer's own Settings: subscription and connecting their AI assistant (their keys have their own window above). -->
+  <div class="modal-backdrop" id="settings-modal" hidden>
+    <form class="modal settings" id="settings-form">
+      <div class="modal-head"><strong>Settings</strong><button type="button" class="modal-x" id="settings-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+      <p id="sub-line"></p>
+      <!-- Resume (paused), Start Starter at half price (a Pro who took it on the way out), and Cancel plan (worker/retention.js). -->
+      <div class="sub-actions" id="sub-actions" hidden>
+        <button type="button" class="pill-btn primary" id="sub-resume" hidden>Resume now</button>
+        <a class="pill-btn primary" id="sub-starter" target="_blank" rel="noopener" hidden>Start Starter at half price</a>
+        <button type="button" class="link-btn sub-cancel" id="sub-cancel" hidden>Cancel plan</button>
+      </div>
+      <div class="section" id="settings-connect">
+        <h3>Connect your AI assistant <span class="muted" id="claude-state"></span></h3>
+        <p>Your assistant can make batches on your Dashboard, carry out your Regenerate clicks and fetch your clips. Add Create Studio in your own app:</p>
+        <div id="settings-asst"></div>
+      </div>
+      <div class="section" id="settings-higgsfield">
+        <h3>Use your Higgsfield credits too <span class="muted">Optional</span></h3>
+        <p>Higgsfield has no key to paste here. Its plan credits only work through Higgsfield's own connector, so you add it to the same AI app, next to Create Studio. Your AI agent then makes clips there and puts them on your Dashboard.</p>
+        <div id="settings-higgs"></div>
+      </div>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="settings-close">Close</button></div>
+    </form>
+  </div>
+  <div class="modal-backdrop" id="skills-modal" hidden>
+    <div class="modal skills-modal">
+      <strong>Prompt skills</strong>
+      <p>Your AI agent has these trained skills. Copy a line, paste it into your AI agent, and swap in your product.</p>
+      <div class="skill-list" id="skills-list"></div>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="skills-close">Close</button></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="affiliate-modal" hidden>
+    <div class="modal" role="dialog" aria-labelledby="affiliate-title">
+      <strong id="affiliate-title">Affiliate</strong>
+      <p id="affiliate-rate">Loading your link…</p>
+      <div class="invite-link"><input class="field" id="affiliate-link" readonly aria-label="Your affiliate link"><button class="pill-btn ghost" id="affiliate-copy" type="button">Copy</button></div>
+      <div class="rows affiliate-stats"><div><span>Paying customers</span><b id="affiliate-paying">…</b></div><div><span>Earned</span><b id="affiliate-earned">…</b></div></div>
+      <div class="msg" id="affiliate-msg"></div>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="affiliate-close">Close</button></div>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="openai-modal" hidden>
+    <form class="modal" id="openai-form">
+      <strong>OpenAI balance</strong>
+      <p>OpenAI doesn't share your balance with apps, so Create Studio counts it: the amount you enter here, minus what GPT images cost after this moment. Enter what platform.openai.com shows under Billing.</p>
+      <input class="field" id="openai-usd" type="number" min="0" step="0.01" placeholder="25.00" required>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="openai-cancel">Cancel</button><button class="pill-btn primary" type="submit">Save</button></div>
+      <div class="msg" id="openai-msg"></div>
+    </form>
+  </div>
+  <!-- A new customer's first-run setup, one step per page (setup.js). Team accounts never see it. -->
+  <div class="setup" id="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title" hidden></div>
+  <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" multiple hidden>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

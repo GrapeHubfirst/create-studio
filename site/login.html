@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#BFBFBF">
+  <title>Create Studio · Log in</title>
+  <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script>try { document.documentElement.dataset.look = localStorage.getItem('cs-theme') === 'midnight' ? 'midnight' : 'platinum'; } catch (e) { document.documentElement.dataset.look = 'platinum'; }</script>
+  <link rel="stylesheet" href="/theme.css">
+  <link rel="stylesheet" href="/liquid.css">
+  <script src="/config.js"></script>
+  <script type="module" src="/logo.js"></script>
+  <script type="module" src="/liquid.js"></script>
+<!-- Whop pixel (business biz_8FKDLhhhkl0Z8j): page views for Whop dashboard, Websites. Pasted exactly as Whop gave it. -->
+<script>!function(w,d,s,u,n,a,b){if(w[n])return;a=w[n]={q:[],t:+new Date,s:[],o:u,track:function(){a.q.push([+new Date].concat([].slice.call(arguments)))},setScope:function(){a.s=[].slice.call(arguments).filter(function(x){return typeof x==="string"});a.q.push([+new Date,"setScope"].concat(a.s))},scope:function(){var c=[].slice.call(arguments);return{track:function(){a.q.push([+new Date].concat([].slice.call(arguments)).concat([{__scope:c}]))}}}};b=d.createElement(s);b.async=1;b.src=u+"/s.js";d.getElementsByTagName(s)[0].parentNode.insertBefore(b,d.getElementsByTagName(s)[0])}(window,document,"script","https://t.whop.tw","whop");whop.setScope("biz_8FKDLhhhkl0Z8j");whop.track("page");</script>
+<!-- X conversion tracking base code -->
+<script>
+!function(e,t,n,s,u,a){e.twq||(s=e.twq=function(){s.exe?s.exe.apply(s,arguments):s.queue.push(arguments);
+},s.version='1.1',s.queue=[],u=t.createElement(n),u.async=!0,u.src='https://static.ads-twitter.com/uwt.js',
+a=t.getElementsByTagName(n)[0],a.parentNode.insertBefore(u,a))}(window,document,'script');
+twq('config','rji9t');
+</script>
+<!-- End X conversion tracking base code -->
+<!-- Keeps X's ad click id (?twclid=) for 30 days, so a trial started later is credited to the ad (worker/xconv.js). -->
+<script>try{var x=new URLSearchParams(location.search).get('twclid');if(x&&/^[A-Za-z0-9_-]{1,200}$/.test(x))document.cookie='cs_twclid='+x+'; Path=/; Max-Age=2592000; SameSite=Lax; Secure'}catch(e){}</script>
+</head>
+<body>
+  <div class="spot" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <section class="login">
+    <!-- Two rim-lit curves, kept to the corners and never behind the headline. The glow's filter covers the whole drawing, so no edge of the light is cut off. -->
+    <svg class="curves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs><filter id="rim" filterUnits="userSpaceOnUse" x="-300" y="-300" width="2040" height="1500"><feGaussianBlur stdDeviation="7"/></filter></defs>
+      <g fill="none" stroke-linecap="round">
+        <path d="M -80 820 H 300 Q 420 820 420 940 V 1060" stroke="#FFFFFF" stroke-opacity=".5" stroke-width="128" filter="url(#rim)"/>
+        <path d="M -80 820 H 300 Q 420 820 420 940 V 1060" stroke="#0A0A0B" stroke-width="124" transform="translate(4 6)"/>
+        <path d="M 1560 -20 H 1260 Q 1150 -20 1150 90 V 170 Q 1150 270 1250 270 H 1560" stroke="#FFFFFF" stroke-opacity=".42" stroke-width="112" filter="url(#rim)"/>
+        <path d="M 1560 -20 H 1260 Q 1150 -20 1150 90 V 170 Q 1150 270 1250 270 H 1560" stroke="#0A0A0B" stroke-width="108" transform="translate(4 6)"/>
+      </g>
+    </svg>
+    <div class="l-top"><a class="logo" href="/" aria-label="Create Studio home"><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg><span class="word wide">Create Studio</span></a></div>
+    <div class="l-center">
+      <svg class="mark l-mark" width="64" height="64" aria-hidden="true"><use href="#mark"/></svg>
+      <h1 class="l-head wide"><span>The place to make</span><span class="metal plat">F*ck you money.</span></h1>
+      <p class="l-sub">Your AI makes the ads. You make the money.</p>
+      <div class="l-form">
+        <a class="btn plat" id="whop-login" href="/auth/whop/start" hidden>Log in with Whop</a>
+        <details class="team" id="team">
+          <summary class="caps" id="whop-or">Team member? Log in with email</summary>
+          <form id="login-form">
+            <label class="lbl"><span class="caps">Email</span><input class="field" id="email" type="email" autocomplete="email" required></label>
+            <label class="lbl"><span class="caps">Password</span><input class="field" id="password" type="password" autocomplete="current-password" required></label>
+            <button class="btn btn-ghost" id="login-submit" type="submit">Log in</button>
+          </form>
+        </details>
+        <form id="password-form" hidden>
+          <label class="lbl"><span class="caps">New password</span><input class="field" id="new-password" type="password" placeholder="10 or more characters" autocomplete="new-password" minlength="10" required></label>
+          <button class="btn plat" type="submit">Save password</button>
+        </form>
+        <div class="msg" id="msg" role="alert"></div>
+        <div class="hint" id="hint">Invite only.</div>
+      </div>
+    </div>
+    <div class="l-foot">
+      <nav class="caps" id="legal" hidden><a href="/terms.html">Terms</a><a href="/privacy.html">Privacy</a><a href="/refunds.html">Refunds</a></nav>
+      <div class="caps l-quote" id="l-quote"></div>
+    </div>
+  </section>
+  <script type="module">
+    import { login, takeSessionFromLink, setPassword, getToken } from '/auth.js';
+    import { QUOTES } from '/shared/quotes.js';
+    import { revealQuote } from '/reveal.js';
+    import { currentPaid, whopStartHref, PAID_KEY } from '/shared/paid.js';
+    const $ = (id) => document.getElementById(id);
+    $('hint').textContent = `Invite only. Ask ${window.CS_CONFIG?.ownerName || 'the owner'} for access.`;
+    const cfg = window.CS_CONFIG || {};
+    // Whop's checkout sends a buyer back here with ?payment_id=pay_…. The sign-in carries it, so the Worker can find
+    // the plan even when it was paid on a different Whop account than the one this browser is signed in to.
+    let paid = null;
+    if (cfg.whop) {
+      let stored = null;
+      try { stored = localStorage.getItem(PAID_KEY); } catch (e) { /* storage is off */ }
+      paid = currentPaid(location.search, stored);
+      if (paid?.fresh) try { localStorage.setItem(PAID_KEY, JSON.stringify({ id: paid.id, at: paid.at })); } catch (e) { /* storage is off */ }
+    }
+    if (cfg.whop) {
+      $('whop-login').hidden = false; $('legal').hidden = false; $('hint').hidden = true;
+      const next = new URLSearchParams(location.search).get('next');
+      $('whop-login').href = whopStartHref({ next, paid });
+    } else {
+      // No Whop on this copy: the email form is the only way in, so it is open and it is the main action.
+      $('team').open = true; $('whop-or').hidden = true;
+      $('login-submit').className = 'btn plat';
+    }
+    // A line from the quote bank, a new one every few seconds.
+    let qi = Math.floor(Math.random() * QUOTES.length);
+    const showQuote = () => revealQuote($('l-quote'), QUOTES[qi % QUOTES.length]);
+    showQuote();
+    setInterval(() => {
+      if (document.hidden) return;
+      $('l-quote').style.transition = 'opacity 400ms ease'; $('l-quote').style.opacity = '0';
+      setTimeout(() => { qi += 1; $('l-quote').style.opacity = ''; showQuote(); }, 400);
+    }, 5000);
+    // A refused Whop sign-in comes back as #whop_error=<code> (worker/whop.js).
+    const whopError = new URLSearchParams(location.hash.slice(1)).get('whop_error');
+    if (whopError) {
+      history.replaceState(null, '', location.pathname);
+      const buy = cfg.checkoutUrl ? ' <a href="/#pricing">Get Create Studio</a>' : '';
+      // Whop keeps the browser signed in to one account, so a buyer who typed another email at checkout lands here.
+      const other = '<a href="/auth/whop/start?switch=1">Log in with that email</a>';
+      $('msg').innerHTML = {
+        no_subscription: `That Whop account doesn't have a Create Studio subscription. Paid with a different email? ${other}.${buy}`,
+        team_email: 'That email belongs to a team account. Log in with your email and password below.',
+        email_in_use: 'That email is already in use here. Email us and we will sort it out.',
+        disabled: 'This account has been turned off. Email us if you think that is a mistake.',
+        no_email: 'Whop did not share an email address for that account. Add one in Whop and try again.',
+        cancelled: 'Whop sign-in was cancelled.',
+        expired: 'That sign-in took too long. Try again.',
+      }[whopError] || 'Whop sign-in did not work. Try again.';
+      if (whopError === 'team_email') $('team').open = true;
+    }
+    const linkNext = new URLSearchParams(location.hash.slice(1)).get('next'); // read before takeSessionFromLink clears the fragment
+    const linkType = takeSessionFromLink();
+    // The studio lives at /app since T-051; "/" is the public landing page, so it is never where a sign-in ends.
+    const APP = '/app';
+    if (linkType === 'whop') {
+      const next = linkNext;
+      location.replace(next && next.startsWith('/') && !next.startsWith('//') && next !== '/' ? next : APP);
+    } else if (linkType === 'invite' || linkType === 'recovery') {
+      $('team').hidden = true; $('whop-login').hidden = true; $('password-form').hidden = false;
+      $('hint').hidden = false;
+      $('hint').textContent = linkType === 'invite' ? 'Welcome. Choose a password to finish setting up.' : 'Choose a new password.';
+    } else if (paid?.fresh && !whopError) {
+      // Straight back from checkout: sign in with Whop now, carrying the payment. This comes before the session check,
+      // because a returning customer's browser still holds their old studio session, which has no plan.
+      location.replace(whopStartHref({ paid }));
+    } else if (await getToken()) {
+      location.replace(APP);
+    }
+    $('login-form').addEventListener('submit', async (e) => {
+      e.preventDefault(); $('msg').textContent = '';
+      try { await login($('email').value.trim(), $('password').value); location.replace(APP); }
+      catch (err) { $('msg').textContent = /invalid/i.test(err.message) ? 'That email and password do not match' : err.message; }
+    });
+    $('password-form').addEventListener('submit', async (e) => {
+      e.preventDefault(); $('msg').textContent = '';
+      try { await setPassword($('new-password').value); location.replace(APP); }
+      catch (err) { $('msg').textContent = err.message; }
+    });
+  </script>
+</body>
+</html>
