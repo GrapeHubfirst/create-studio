@@ -8,4 +8,4 @@ AI image/video creation studio — Node server (`server/`), web front end (`site
 3. Add your provider API keys through the app (stored locally in `server/keys.json`, which is git-ignored).
 4. Paths containing `YOUR_USER` are local-machine defaults; adjust or set `CS_PYTHON` etc.
 
-Secrets, keys, databases, logs, and tutorial videos are intentionally not in this repo.
+Secrets, keys, databases, logs are intentionally not in this repo.
