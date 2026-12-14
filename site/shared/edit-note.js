@@ -7,7 +7,6 @@ import { LIMITS } from './edit-spec.js';
 export const NOTE_ADDS = [
   ['One ad per hook', 'Make one ad per hook.'],
   ['Product in the last 3 seconds', 'Show the product for the last 3 seconds.'],
-  ['Hook text on the first 3 seconds', 'Put hook text on the first 3 seconds.'],
   ['Song quiet underneath', 'Play the song quietly underneath.'],
   ['Under 30 seconds', 'Keep each ad under 30 seconds.'],
 ];

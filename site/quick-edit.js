@@ -15,7 +15,8 @@
 // playhead has its own small canvas, so playing never redraws the tracks.
 import { api } from './api.js';
 import {
-  SOUNDS, DB_MIN, DB_MAX, MIN_CUT_S, mergeCuts, skipCuts, afterCuts, beforeCuts, segments, trimCut, buildChanges, clock, summary,
+  SOUNDS, DB_MIN, DB_MAX, MIN_CUT_S, MUSIC_DB, mergeCuts, skipCuts, afterCuts, beforeCuts, segments, trimCut, buildChanges, clock, summary,
+  musicStart,
 } from './shared/quick-edit.js';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -37,9 +38,11 @@ function b64bytes(s) {
 }
 
 export class QuickEditor {
-  constructor({ toast, onSaved }) {
+  // songs: { list() -> the project's bin songs, upload(file, onProgress) -> the new bin song }, for Add music.
+  constructor({ toast, onSaved, songs = null }) {
     this.toast = toast;
     this.onSaved = onSaved;
+    this.songs = songs;
     this.root = null;
   }
 
@@ -51,6 +54,7 @@ export class QuickEditor {
     this.cuts = [];
     this.splits = [];
     this.volumes = { all: 0, main: 0, music: 0, sounds: 0 };
+    this.music = null;          // an added song: {asset, url, start_s}, laid from start_s to the end (Add music)
     this.history = [];
     this.sel = null;            // {kind: 'segment', a, b} | {kind: 'track', key}
     this.drag = null;
@@ -59,13 +63,21 @@ export class QuickEditor {
     this.pps = 0;               // pixels per second on the timeline; 0 until fitted
     this.build();
     try {
-      this.data = await api('GET', `/api/edit-outputs/${output.id}/editor`);
+      this.data = await api('GET', `/api/edit-outputs/${output.id}/editor`, undefined, { recoverVideo: true });
       const loaded = await this.fetchLayers(this.data);
       if (!this.root) return;   // closed while loading
       this.setLayers(loaded);
     } catch (e) {
       if (this.msg) this.msg.textContent = e.message;
-      if (this.openLoader) this.openLoader.hidden = true;
+      // The window stays covered, says what happened and offers another go; the raw error is never the headline (F118).
+      if (this.openLoader && this.root) {
+        const retry = el('button', 'pill-btn ghost', 'Try again');
+        retry.type = 'button';
+        retry.addEventListener('click', () => this.open(output));
+        this.openLoader.replaceChildren(el('strong', '', 'The editor did not open'), el('span', 'ved-loader-sub', 'Check your internet, then try again.'), retry);
+        this.openLoader.hidden = false;
+        this.saveBtn.disabled = true;
+      }
       return;
     }
     this.stemNames = Object.keys(this.data.stems || {});
@@ -156,14 +168,14 @@ export class QuickEditor {
     cancelAnimationFrame(this.raf);
     document.removeEventListener('keydown', this.onKey);
     window.removeEventListener('resize', this.onResize);
-    for (const m of [this.video, ...Object.values(this.audios || {})]) { try { m.pause(); m.removeAttribute('src'); m.load(); } catch { /* gone */ } }
+    for (const m of [this.video, ...Object.values(this.audios || {}), this.musicAudio].filter(Boolean)) { try { m.pause(); m.removeAttribute('src'); m.load(); } catch { /* gone */ } }
     this.ctx?.close().catch(() => {});
-    this.ctx = null; this.audios = null; this.gains = null;
+    this.ctx = null; this.audios = null; this.gains = null; this.musicAudio = null;
     this.root.remove();
     this.root = null;
   }
 
-  dirty() { return this.cuts.length > 0 || Object.values(this.volumes).some((v) => v); }
+  dirty() { return this.cuts.length > 0 || Object.values(this.volumes).some((v) => v) || Boolean(this.music); }
 
   // ---- The window ----
 
@@ -177,7 +189,7 @@ export class QuickEditor {
     const top = el('div', 'ved-top');
     this.title = el('strong', 'ved-title', `Quick edit ${this.output.label}`);
     const close = el('button', 'pill-btn ghost ved-small', 'Close');
-    close.addEventListener('click', () => this.close());
+    close.addEventListener('click', () => { if (this.dirty() && !confirm('Leave without saving? Your cuts and sound changes will be lost.')) return; this.close(); });
     this.saveBtn = el('button', 'pill-btn primary ved-small', 'Save');
     this.saveBtn.addEventListener('click', () => this.save());
     const right = el('div', 'ved-top-actions');
@@ -200,12 +212,17 @@ export class QuickEditor {
     this.undoBtn = tool('Undo', 'Undo (⌘Z or Ctrl+Z)', () => this.undo());
     const tools = el('div', 'ved-tools');
     tools.append(this.splitBtn, this.delBtn, this.undoBtn);
+    // Add music (2026-11-26): a song from this project's bin becomes the ad's own Music track, under the voice.
+    if (this.songs) {
+      this.musicBtn = tool('Add music', 'Add a song from this project as the ad’s music', () => this.toggleSongs());
+      tools.append(this.musicBtn);
+    }
     // The volume of the picked sound, or of the whole ad when no sound is picked.
     const vol = el('div', 'ved-vol');
-    this.volName = el('span', 'ved-vol-name', 'Whole ad');
+    this.volName = el('span', 'ved-vol-name', 'Volume: whole ad');
     this.volInput = Object.assign(document.createElement('input'), { type: 'range', min: DB_MIN, max: DB_MAX, step: 1, value: 0 });
     this.volInput.setAttribute('aria-label', 'Volume in dB');
-    this.volVal = el('span', 'ved-vol-val num', '0 dB');
+    this.volVal = el('span', 'ved-vol-val num', 'Normal');
     this.muteBtn = el('button', 'pill-btn ghost ved-small', 'Mute');
     this.volInput.addEventListener('pointerdown', () => this.remember());
     this.volInput.addEventListener('keydown', () => this.remember());
@@ -219,6 +236,8 @@ export class QuickEditor {
     zOut.setAttribute('aria-label', 'Zoom out'); zIn.setAttribute('aria-label', 'Zoom in');
     zoom.append(zOut, zIn);
     bar.append(this.playBtn, this.time, tools, vol, zoom);
+    this.songPanel = el('div', 'ved-songs');
+    this.songPanel.hidden = true;
 
     const tl = el('div', 'ved-tl');
     this.heads = el('div', 'ved-heads');
@@ -248,7 +267,7 @@ export class QuickEditor {
     this.tlLoader = this.loader('Getting this ad ready to edit', 'Only the first time. You can play the ad while it works.', true);
     this.tlLoader.hidden = true;
     tl.append(this.tlLoader);
-    box.append(top, viewer, bar, tl, foot, this.openLoader);
+    box.append(top, viewer, bar, this.songPanel, tl, foot, this.openLoader);
     back.append(box);
     back.addEventListener('pointerdown', (e) => { if (e.target === back && !this.dirty()) this.close(); });
     this.onKey = (e) => this.key(e);
@@ -289,9 +308,12 @@ export class QuickEditor {
     // block each); an ad from before stems has one track, the ad's own sound.
     const stems = this.stemNames;
     const whole = [{ s: 0, e: this.duration }];
+    // An added song is the Music track from where it starts, in place of any music the ad had; it can be dragged.
+    const added = this.music ? { key: 'music', label: 'Music', h: 32, audio: 'music', added: true, items: [{ s: this.music.start_s, e: this.duration, name: this.music.asset }] } : null;
     if (stems.includes('main')) rows.push({ key: 'main', label: L?.main?.label || 'Voice', h: 36, audio: 'main', items: [{ s: 0, e: this.duration, name: L?.main?.name }] });
     else rows.push({ key: 'all', label: 'Ad sound', h: 36, audio: 'all', items: whole });
-    if (stems.includes('music')) rows.push({ key: 'music', label: 'Music', h: 32, audio: 'music', items: L?.music?.length ? L.music : whole });
+    if (added) rows.push(added);
+    else if (stems.includes('music')) rows.push({ key: 'music', label: 'Music', h: 32, audio: 'music', items: L?.music?.length ? L.music : whole });
     if (stems.includes('sounds')) rows.push({ key: 'sounds', label: 'Sound effects', h: 30, audio: 'sounds', items: L?.sounds?.length ? L.sounds : whole });
     let y = RULER_H;
     for (const r of rows) { r.y = y; y += r.h + 4; }
@@ -306,7 +328,7 @@ export class QuickEditor {
       const h = el('button', `ved-head${r.locked ? ' locked' : ''}${r.audio ? ' audio' : ''}`);
       h.style.height = `${r.h}px`;
       h.dataset.key = r.key;
-      h.append(el('span', 'ved-head-name', r.label));
+      h.append(el('span', 'ved-head-name', r.label)); h.lastChild.setAttribute('translate', 'no');
       if (r.audio) h.append(el('span', 'ved-head-db num', ''));
       if (r.locked) h.title = LOCKED;
       h.addEventListener('click', () => {
@@ -355,6 +377,7 @@ export class QuickEditor {
     const t = Math.max(0, Math.min(this.duration, skipCuts(beforeCuts(Math.max(0, shown), this.cuts), this.cuts)));
     this.video.currentTime = t;
     for (const a of Object.values(this.audios || {})) a.currentTime = t;
+    this.syncMusic(true);
     this.headDirty = true;
   }
 
@@ -397,18 +420,87 @@ export class QuickEditor {
   // ---- Picking, splitting, deleting, trimming ----
 
   remember() {
-    this.history.push({ cuts: this.cuts.map((c) => ({ ...c })), splits: [...this.splits], volumes: { ...this.volumes } });
+    this.history.push({ cuts: this.cuts.map((c) => ({ ...c })), splits: [...this.splits], volumes: { ...this.volumes }, music: this.music && { ...this.music } });
     if (this.history.length > 100) this.history.shift();
   }
 
   undo() {
     const h = this.history.pop();
     if (!h) return;
-    this.cuts = h.cuts; this.splits = h.splits; this.volumes = h.volumes;
+    const songChanged = (h.music?.asset || null) !== (this.music?.asset || null);
+    this.cuts = h.cuts; this.splits = h.splits; this.volumes = h.volumes; this.music = h.music;
     this.sel = null;
+    if (songChanged) this.songsChanged();
+    else { this.rows = this.makeRows(); this.syncMusic(true); }
     this.applyGains();
     this.layout();
     this.update();
+  }
+
+  // ---- Add music ----
+
+  async toggleSongs() {
+    if (!this.songPanel.hidden) { this.songPanel.hidden = true; return; }
+    this.songPanel.hidden = false;
+    this.songPanel.replaceChildren(el('span', 'muted', 'Loading your songs…'));
+    let list = [];
+    try { list = await this.songs.list(); } catch (e) { this.songPanel.replaceChildren(el('span', 'msg', e.message)); return; }
+    if (!this.root || this.songPanel.hidden) return;
+    const head = el('div', 'ved-songs-head');
+    head.append(el('span', 'muted', 'Pick a song for the music. It plays under the voice, from where you drag it to the end of the ad.'));
+    const shut = el('button', 'pill-btn ghost ved-small', 'Close');
+    shut.addEventListener('click', () => { this.songPanel.hidden = true; });
+    head.append(shut);
+    const row = el('div', 'ved-songs-list');
+    for (const a of list) {
+      const b = el('button', 'pill-btn ghost ved-small');
+      b.classList.toggle('picked', this.music?.asset === a.name);
+      const name = el('span', '', a.name);
+      name.setAttribute('translate', 'no');
+      b.append(name);
+      if (a.duration_s) b.append(el('span', 'muted num', ` ${clock(a.duration_s)}`));
+      b.addEventListener('click', () => this.pickSong(a));
+      row.append(b);
+    }
+    if (!list.length) row.append(el('span', 'muted', 'No songs in this project yet. Upload one.'));
+    const file = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*,.mp3,.wav,.m4a', hidden: true });
+    const up = el('button', 'pill-btn ghost ved-small', 'Upload a song');
+    up.addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+      const f = file.files?.[0];
+      if (!f) return;
+      up.disabled = true;
+      try {
+        const a = await this.songs.upload(f, (p) => { up.textContent = `Uploading ${Math.round(p * 100)}%`; });
+        if (this.root) this.pickSong(a);
+      } catch (e) { up.disabled = false; up.textContent = 'Upload a song'; this.msg.textContent = e.message; }
+    });
+    row.append(up, file);
+    if (this.music) {
+      const rm = el('button', 'pill-btn ghost ved-small', 'Remove the added song');
+      rm.addEventListener('click', () => { this.remember(); this.music = null; this.songsChanged(); this.songPanel.hidden = true; this.update(); });
+      row.append(rm);
+    }
+    this.songPanel.replaceChildren(head, row);
+  }
+
+  pickSong(a) {
+    if (!a?.preview_url) { this.msg.textContent = 'That song can’t be played. Upload it again.'; return; }
+    this.remember();
+    this.music = { asset: a.name, url: a.preview_url, start_s: this.music?.start_s || 0 };
+    this.volumes.music = 0;
+    this.songPanel.hidden = true;
+    this.songsChanged();
+    this.pick({ kind: 'track', key: 'music' });
+    this.msg.textContent = 'Drag the music bar to choose where it starts.';
+  }
+
+  // The tracks and the preview's sound are made again for the new song (or none).
+  songsChanged() {
+    this.resetAudio();
+    this.rows = this.makeRows();
+    this.renderHeads();
+    this.layout();
   }
 
   pick(sel) {
@@ -420,14 +512,18 @@ export class QuickEditor {
   split() {
     if (!this.data) return;
     const t = this.video.currentTime;
-    if (t <= 0.02 || t >= this.duration - 0.02 || this.splits.some((s) => Math.abs(s - t) < 0.02)) return;
+    if (t <= 0.02 || t >= this.duration - 0.02 || this.splits.some((s) => Math.abs(s - t) < 0.02)) {
+      this.msg.textContent = 'Move the playhead to where you want to cut first (click the ruler or press Play), then press Split.';
+      return;
+    }
+    this.msg.textContent = '';
     this.remember();
     this.splits.push(t);
     this.update();
   }
 
   deleteSel() {
-    if (this.sel?.kind !== 'segment') { this.msg.textContent = 'Pick a piece of the video first (click it), then Delete.'; return; }
+    if (this.sel?.kind !== 'segment') { this.msg.textContent = 'Click a piece of the video on the timeline first, then click Delete.'; return; }
     const { a, b } = this.sel;
     const next = mergeCuts([...this.cuts, { from_s: a, to_s: b }], this.duration);
     if (afterCuts(this.duration, next) < 0.5) { this.msg.textContent = 'That would leave less than half a second of the ad.'; return; }
@@ -463,10 +559,27 @@ export class QuickEditor {
         this.pick(seg ? { kind: 'segment', a: seg.a, b: seg.b } : null);
         return;
       }
-      if (row.audio) { this.pick({ kind: 'track', key: row.audio }); return; }
+      if (row.audio) {
+        // The added song is dragged along its track to start later or sooner.
+        if (row.added) this.drag = { mode: 'music', x0: e.clientX, start0: this.music.start_s, moved: false };
+        this.pick({ kind: 'track', key: row.audio });
+        return;
+      }
       if (row.locked) { this.pick(null); this.msg.textContent = LOCKED; }
     });
     c.addEventListener('pointermove', (e) => {
+      if (this.drag?.mode === 'music') {
+        const d = (e.clientX - this.drag.x0) / this.pps;
+        if (!this.drag.moved && Math.abs(d * this.pps) < 3) return;
+        if (!this.drag.moved) { this.remember(); this.drag.moved = true; }
+        const shown = Math.max(0, afterCuts(this.drag.start0, this.cuts) + d);
+        this.music.start_s = musicStart(beforeCuts(shown, this.cuts), 0, this.duration);
+        const row = this.rows.find((rw) => rw.added);
+        if (row) row.items[0].s = this.music.start_s;
+        this.syncMusic(true);
+        this.paint();
+        return;
+      }
       if (this.drag?.mode === 'scrub') this.seekShown(this.shownAt(e.clientX));
       else if (this.drag?.mode === 'trim') {
         const d = (e.clientX - this.drag.x0) / this.pps;
@@ -483,6 +596,10 @@ export class QuickEditor {
         const over = vrow && y >= vrow.y && y < vrow.y + vrow.h
           && [this.sel.a, this.sel.b].some((t) => Math.abs(x - this.xOf(afterCuts(t, this.cuts))) <= EDGE_PX);
         c.style.cursor = over ? 'ew-resize' : '';
+      } else if (this.music && this.pps) {
+        const y = e.clientY - c.getBoundingClientRect().top;
+        const mrow = this.rows.find((rw) => rw.added);
+        c.style.cursor = mrow && y >= mrow.y && y < mrow.y + mrow.h ? 'grab' : '';
       }
     });
     const end = () => {
@@ -495,6 +612,7 @@ export class QuickEditor {
         this.layout();
         this.update();
       }
+      if (this.drag?.mode === 'music' && this.drag.moved) this.update();
       this.drag = null;
       this.paint();
     };
@@ -513,6 +631,30 @@ export class QuickEditor {
     this.update();
   }
 
+  // The preview's sound is built again on the next Play (a song was added, changed or taken away). A video element can
+  // feed only one audio graph, so the editor's video is made again too when it fed the old one.
+  resetAudio() {
+    this.video.pause();
+    for (const m of [...Object.values(this.audios || {}), this.musicAudio].filter(Boolean)) { try { m.pause(); m.removeAttribute('src'); m.load(); } catch { /* gone */ } }
+    this.ctx?.close().catch(() => {});
+    if (this.videoInGraph) this.replaceVideo();
+    this.ctx = null; this.audios = null; this.gains = null; this.musicAudio = null; this.videoInGraph = false;
+    this.video.muted = false;
+    if (this.playBtn) this.playBtn.textContent = 'Play';
+  }
+
+  replaceVideo() {
+    const old = this.video;
+    const v = Object.assign(document.createElement('video'), { playsInline: true, preload: 'auto', className: old.className });
+    v.addEventListener('click', () => this.toggle());
+    v.src = old.src;
+    const t = old.currentTime;
+    v.addEventListener('loadedmetadata', () => { v.currentTime = t; }, { once: true });
+    old.replaceWith(v);
+    try { old.removeAttribute('src'); old.load(); } catch { /* gone */ }
+    this.video = v;
+  }
+
   ensureAudio() {
     if (this.ctx) return;
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -520,18 +662,37 @@ export class QuickEditor {
     this.gains = {};
     const all = ctx.createGain();
     this.gains.all = all;
-    if (!this.stemNames.length) {
+    // An added song stands in for the ad's own music stem.
+    const stemNames = this.stemNames.filter((s) => !(s === 'music' && this.music));
+    if (!stemNames.length && !this.music) {
       ctx.createMediaElementSource(this.video).connect(all);
+      this.videoInGraph = true;
       all.connect(ctx.destination);
       this.applyGains();
       return;
     }
-    // The stems carry the sound; the video only gives the picture.
-    this.video.muted = true;
+    // The stems carry the sound; the video only gives the picture (an ad without stems: the video's own sound is the voice).
     this.audios = {};
     const mix = ctx.createGain();
     const src = {};
-    for (const s of this.stemNames) {
+    if (!stemNames.length) {
+      const g = ctx.createGain();
+      ctx.createMediaElementSource(this.video).connect(g);
+      this.videoInGraph = true;
+      src.main = g;
+    } else this.video.muted = true;
+    if (this.music) {
+      const a = new Audio();
+      a.preload = 'auto';
+      a.loop = true;
+      a.src = this.music.url;
+      this.musicAudio = a;
+      const g = ctx.createGain();
+      ctx.createMediaElementSource(a).connect(g);
+      this.gains.music = g;
+      src.music = g;
+    }
+    for (const s of stemNames) {
       const a = new Audio();
       a.preload = 'auto';
       a.src = this.data.stems[s];
@@ -565,7 +726,27 @@ export class QuickEditor {
 
   applyGains() {
     if (!this.gains) return;
-    for (const [k, g] of Object.entries(this.gains)) g.gain.value = (this.volumes[k] || 0) <= MUTE_DB ? 0 : dbGain(this.volumes[k] || 0);
+    for (const [k, g] of Object.entries(this.gains)) {
+      const v = this.volumes[k] || 0;
+      // The added song plays from its file, so the preview lays it at the music level the save will use.
+      g.gain.value = v <= MUTE_DB ? 0 : dbGain(k === 'music' && this.music ? MUSIC_DB + v : v);
+    }
+  }
+
+  // The added song follows the picture: silent before it starts, then looped, kept within a few frames.
+  syncMusic(force = false) {
+    const a = this.musicAudio;
+    if (!a || !this.music) return;
+    const t = this.video.currentTime - this.music.start_s;
+    if (t < 0 || this.video.paused) {
+      if (!a.paused) a.pause();
+      if (t < 0) { if (a.currentTime) a.currentTime = 0; return; }
+      if (!force) return;
+    }
+    const d = a.duration;
+    const want = d && Number.isFinite(d) ? t % d : t;
+    if (force || Math.abs(a.currentTime - want) > DRIFT_S * 2) a.currentTime = want;
+    if (!this.video.paused && a.paused) a.play().catch(() => {});
   }
 
   async toggle() {
@@ -578,9 +759,11 @@ export class QuickEditor {
       for (const a of Object.values(this.audios || {})) a.currentTime = this.video.currentTime;
       await this.video.play().catch(() => {});
       for (const a of Object.values(this.audios || {})) a.play().catch(() => {});
+      this.syncMusic(true);
     } else {
       this.video.pause();
       for (const a of Object.values(this.audios || {})) a.pause();
+      this.musicAudio?.pause();
     }
     this.playBtn.textContent = this.video.paused ? 'Play' : 'Pause';
   }
@@ -596,8 +779,9 @@ export class QuickEditor {
         const to = skipCuts(v.currentTime, this.cuts);
         if (to !== v.currentTime) { v.currentTime = to; for (const a of Object.values(this.audios || {})) a.currentTime = to; }
         for (const a of Object.values(this.audios || {})) if (Math.abs(a.currentTime - v.currentTime) > DRIFT_S) a.currentTime = v.currentTime;
+        this.syncMusic(to !== v.currentTime);
         if (v.ended || v.currentTime >= this.duration - 0.02) {
-          v.pause(); for (const a of Object.values(this.audios || {})) a.pause(); this.playBtn.textContent = 'Play';
+          v.pause(); for (const a of Object.values(this.audios || {})) a.pause(); this.musicAudio?.pause(); this.playBtn.textContent = 'Play';
         }
         // Keep the playhead in view while playing: a page at a time, not a scroll every frame.
         const x = this.xOf(this.shownNow());
@@ -761,7 +945,7 @@ export class QuickEditor {
     const picked = this.sel?.kind === 'track' && this.sel.key === row.audio;
     const db = this.volumes[row.audio] || 0;
     const gain = db <= MUTE_DB ? 0 : Math.sqrt(dbGain(db));   // the waveform is on a square-root scale
-    const pk = this.peaks[row.key === 'all' ? 'main' : row.key];
+    const pk = row.added ? null : this.peaks[row.key === 'all' ? 'main' : row.key];   // a new song has no waveform yet
     const rate = this.layers?.peaks_per_s || 20;
     for (const it of row.items) {
       const a = afterCuts(it.s, cuts); const b = afterCuts(it.e, cuts);
@@ -796,12 +980,12 @@ export class QuickEditor {
     const t = this.volTarget();
     const sound = SOUNDS.find((s) => s.target === t);
     const rowLabel = this.rows?.find((r) => r.audio === t)?.label;
-    this.volName.textContent = t === 'all' ? 'Whole ad' : rowLabel || sound.label;
+    this.volName.textContent = t === 'all' ? 'Volume: whole ad' : `Volume: ${rowLabel || sound.label}`;
     const db = this.volumes[t] || 0;
     const muted = db <= MUTE_DB;
     this.volInput.value = muted ? DB_MIN : db;
     this.volInput.disabled = muted;
-    this.volVal.textContent = muted ? 'Muted' : `${db > 0 ? '+' : ''}${db} dB`;
+    this.volVal.textContent = muted ? 'Muted' : db === 0 ? 'Normal' : `${db > 0 ? '+' : ''}${db} dB`;
     this.muteBtn.textContent = muted ? 'Unmute' : 'Mute';
     for (const h of this.heads.querySelectorAll('.ved-head')) {
       const row = this.rows?.find((r) => r.key === h.dataset.key);
@@ -810,9 +994,9 @@ export class QuickEditor {
       const dbEl = h.querySelector('.ved-head-db');
       if (dbEl) dbEl.textContent = v <= MUTE_DB ? 'muted' : v ? `${v > 0 ? '+' : ''}${v} dB` : '';
     }
-    this.delBtn.disabled = this.sel?.kind !== 'segment';
     this.undoBtn.disabled = !this.history.length;
-    const { ops, problem } = buildChanges({ volumes: this.volumes, cuts: this.cuts, duration: this.duration || 0, stems: this.stemNames || [] });
+    if (this.musicBtn) this.musicBtn.textContent = this.music ? 'Change music' : 'Add music';
+    const { ops, problem } = buildChanges({ volumes: this.volumes, cuts: this.cuts, duration: this.duration || 0, stems: this.stemNames || [], music: this.music });
     this.saveBtn.disabled = Boolean(problem) || !this.data || this.saving;
     this.summaryLine.textContent = ops.length ? `Will save: ${summary(ops)}` : 'No changes yet';
     if (!this.saving && ops.length && problem) this.msg.textContent = problem;
@@ -821,13 +1005,13 @@ export class QuickEditor {
   }
 
   async save() {
-    const { ops, problem } = buildChanges({ volumes: this.volumes, cuts: this.cuts, duration: this.duration, stems: this.stemNames });
+    const { ops, problem } = buildChanges({ volumes: this.volumes, cuts: this.cuts, duration: this.duration, stems: this.stemNames, music: this.music });
     if (problem) { this.msg.textContent = problem; return; }
     this.saving = true; this.update();
     this.saveBtn.textContent = 'Saving…';
     try {
       const r = await api('POST', `/api/edit-outputs/${this.output.id}/adjust`, { ops });
-      this.toast(`Saving your changes as ${r.name} v${r.version}. It’s ready in about 20 seconds, and nothing renders again.`);
+      if (!r.unlock_url) this.toast(`Saved as ${r.name} v${r.version}. Your first version stays as it is. This one is ready in about 20 seconds.`);
       this.close();
       this.onSaved?.(r);
     } catch (e) {

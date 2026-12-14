@@ -65,3 +65,11 @@ export function pickRange(order, from, to) {
   if (a < 0) return [to];
   return order.slice(Math.min(a, b), Math.max(a, b) + 1);
 }
+
+// The Plan page's Send to Video Editing (PRD create-studio-upscale §9.10): of a project's finished clips, the ones whose
+// finished upscale is among them are left out, so the bin takes the sharp copy. `tiles` are finished tiles of one
+// project; an upscale that failed or is still running is not among them, so its original stays.
+export function withoutUpscaled(tiles) {
+  const replaced = new Set(tiles.filter((t) => t.state === 'success' && t.upscale_of).map((t) => t.upscale_of));
+  return tiles.filter((t) => !replaced.has(t.id));
+}

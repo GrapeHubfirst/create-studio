@@ -14,3 +14,8 @@ server/local-claims.json
 desktop/root.json
 desktop/dist/
 desktop/installer/
+/account.json
+/db.json
+/files/
+/live-state/
+/backups/

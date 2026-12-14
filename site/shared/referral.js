@@ -1,3 +1,4 @@
+import { TOOL_SLUGS } from './tools.js';
 // Which affiliate a landing page visitor came from (PRD create-studio-affiliates §9.5). ?a=<Whop username> is a
 // Whop-paid affiliate, carried onto Whop's checkout as ?a=, which Whop credits. ?ref=<code> is a hand-paid partner,
 // sent through /go, which makes a checkout tagged with the code. The newest link wins, and it is kept 30 days in this
@@ -23,14 +24,15 @@ export function currentRef(search, stored, now = Date.now()) {
 
 // Where Start free trial goes for that referral, or null to leave the plain checkout link alone. A referred buyer also
 // gets the referral promo code (Whop's checkout reads ?promoCode=); /go adds it for a hand-paid partner's buyer.
-// With a plan (pricing tiers §9.6), the promo code goes only on a monthly plan, because Whop refuses it on the others,
-// and a hand-paid partner's /go link carries the plan.
+// With a plan (pricing tiers §9.6), the promo code goes only on a plan Whop takes it on, and a hand-paid partner's /go
+// link carries the plan. `promoPlans`: /config.js promoPlans (worker/billing.js promoPlans: the two monthly plans until
+// in-house goes live, none after, since the new plans refuse today's referral code); today's two when not given.
 export const PROMO_PLANS = ['starter_month', 'pro_month'];
-export function trialHref(checkoutUrl, ref, promo = null, plan = null) {
+export function trialHref(checkoutUrl, ref, promo = null, plan = null, promoPlans = PROMO_PLANS) {
   if (!ref || !checkoutUrl) return null;
   if (ref.kind === 'ref') return `/go?ref=${encodeURIComponent(ref.code)}${plan ? `&plan=${encodeURIComponent(plan)}` : ''}`;
   const sep = checkoutUrl.includes('?') ? '&' : '?';
-  const withPromo = promo && (!plan || PROMO_PLANS.includes(plan));
+  const withPromo = promo && (!plan || (promoPlans || PROMO_PLANS).includes(plan));
   return `${checkoutUrl}${sep}a=${encodeURIComponent(ref.code)}${withPromo ? `&promoCode=${encodeURIComponent(promo)}` : ''}`;
 }
 
@@ -41,11 +43,17 @@ export const SEO_KEY = 'cs_from_seo';
 // /go?src=seo makes a Whop checkout tagged cs_source=seo, so SEO users, sales and revenue can be counted (worker/affiliates.js).
 export const SEO_TRIAL_URL = '/go?src=seo';
 
-// This visit's SEO tag: from the address (to store), else a stored one under 30 days old, else null.
+// This visit's SEO tag: from the address (to store), else a stored one under 30 days old, else null. A visitor from
+// one of the free tools (/?from=seo&tool=<slug>, PRD trial-growth-free-tools) also carries the tool's slug, kept with
+// the tag, so the trial is credited to that tool (D-135). A stored tag from before the tools has no tool.
 export function fromSeo(search, stored, now = Date.now()) {
-  if (new URLSearchParams(search || '').get('from') === 'seo') return { at: now, fresh: true };
+  const q = new URLSearchParams(search || '');
+  if (q.get('from') === 'seo') {
+    const tool = TOOL_SLUGS.includes(q.get('tool')) ? q.get('tool') : null;
+    return tool ? { at: now, fresh: true, tool } : { at: now, fresh: true };
+  }
   let s = null;
   try { s = typeof stored === 'string' ? JSON.parse(stored) : stored; } catch { s = null; }
   if (!s || typeof s.at !== 'number' || now - s.at > KEEP_MS) return null;
-  return { at: s.at, fresh: false };
+  return TOOL_SLUGS.includes(s.tool) ? { at: s.at, fresh: false, tool: s.tool } : { at: s.at, fresh: false };
 }

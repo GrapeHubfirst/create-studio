@@ -19,7 +19,22 @@ export function createMcp(root, getTools = () => null) {
   const load = () => {
     live = read('live.json');
     calls = fs.existsSync(path.join(CAP, 'calls.json')) ? read('calls.json') : {};
-    tools = live.tools.items;
+    tools = structuredClone(live.tools.items);
+    // Rendr's agent guide (tryrendr.com/agent-setup.md) uses tools and arguments the recorded Create Studio list lacks.
+    const ro = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+    const wait = tools.find((t) => t.name === 'wait_for_regen_requests');
+    if (wait) {
+      wait.inputSchema ||= { type: 'object', properties: {} };
+      Object.assign(wait.inputSchema.properties ||= {}, {
+        session_watch: { type: 'boolean', description: 'Hold this one call open and listen for new requests and ready media. Omit timeout_seconds with it.' },
+        known_request_ids: { type: 'array', items: { type: 'string' }, description: 'Ids of open requests you are already handling, so only new ones end the watch.' },
+      });
+    }
+    const extra = [
+      { name: 'list_models', description: 'The image, video and audio models this studio can make with, with each one\'s ratios, resolutions, durations and defaults. Call it before create_batch.', inputSchema: { type: 'object', properties: {} }, annotations: ro },
+      { name: 'acknowledge_ready_media', description: 'Mark ready media (finished clips and ads that wait_for_regen_requests returned in ready_media) as handled, so the next watch does not return them again.', inputSchema: { type: 'object', properties: { ids: { type: 'array', items: { type: 'string' }, description: 'The ready_media ids you handled.' } }, required: ['ids'] }, annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false } },
+    ];
+    for (const t of extra) if (!tools.some((x) => x.name === t.name)) tools.push(t);
     byName = new Map(tools.map((t) => [t.name, t]));
   };
   load();

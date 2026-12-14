@@ -1,16 +1,19 @@
 // The Ad Uploader tab (memo create-studio-ad-uploader). It collects a batch and hands it to the person's own AI agent,
 // which builds it in Meta as drafts through Meta's connector. The agent never publishes: the person does, in Meta Ads
-// Manager, and the tab says so before and after Launch Ads. Nothing here talks to Meta. The batch is saved as a draft
+// Manager, and the tab says so before and after Send as drafts. Nothing here talks to Meta. The batch is saved as a draft
 // while it is filled in, so a reload loses nothing, and the 5 second tick only updates the lists and the batch's
 // progress, never the form a person is typing in.
-import { api } from './api.js';
+import { api, guardGuest } from './api.js';
 import { HIDDEN_CODE } from './shared/hide-brands.js';
 import { getToken } from './auth.js';
 import { LIMITS } from './shared/edit-spec.js';
 import { toast } from './grid.js';
-import { TELL_LEAD, STILL_LEAD, SENT_TOAST, sayRow, waitLine } from './shared/waiting.js';
+import { TELL_LEAD, STILL_LEAD, SENT_TOAST, sayRow, goLine } from './shared/waiting.js';
 import { icon } from './icons.js';
-import { UNGROUPED, CTAS, COPY_FIELDS, PLACEMENTS, ATTRIBUTION, ATTRIBUTION_MODELS, CONVERSION_EVENTS, DEFAULT_EVENT, LAUNCH_LIMITS, MEDIA_ACCEPT, MEDIA_FORMAT, MEDIA_TYPES, DRAFTS_LINE, GO_NOTE, SCHEDULE_HINT, adMarks, adReady, adStateLine, audienceSource, batchLine, batchSettled, campaignType, cleanPlan, cleanSettings, copiesAudience, defaultSettings, findAccount, findCampaign, launchProblems, lockNote, needsEndDate, newPlan, setAudience } from './shared/launch-spec.js';
+import { SETTINGS_LINE, cancelled, UNGROUPED, CTAS, COPY_FIELDS, PLACEMENTS, ATTRIBUTION, ATTRIBUTION_MODELS, CONVERSION_EVENTS, DEFAULT_EVENT, LAUNCH_LIMITS, MEDIA_ACCEPT, MEDIA_FORMAT, MEDIA_TYPES, DRAFTS_LINE, GO_NOTE, SCHEDULE_HINT, adMarks, adReady, adStateLine, audienceSource, batchLine, batchSettled, campaignType, cleanPlan, cleanSettings, copiesAudience, defaultSettings, findAccount, findCampaign, launchProblems, lockNote, needsEndDate, newPlan, setAudience } from './shared/launch-spec.js';
+import { keep } from './shared/i18n-core.js';
+import { metaCardState } from './shared/meta-connect-spec.js';
+import { metaCard } from './meta-card.js';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -20,6 +23,8 @@ const ago = (iso) => {
 };
 const mb = (n) => `${(n / 1048576).toFixed(1)} MB`;
 const MARK_NAME = { P: 'Primary text', H: 'Headline', D: 'Description' };
+// What the chip on an ad row says: the word, not the letter (F131).
+const MARK_WORD = { P: 'Text', H: 'Headline', D: 'Description' };
 const META_CONNECTOR = 'https://mcp.facebook.com/ads';
 const AGE = { min: 18, max: 65 };
 const ageText = (n) => (n >= AGE.max ? `${n}+` : String(n));
@@ -42,13 +47,13 @@ const CONNECT_APPS = [
   { id: 'claude-code', label: 'Claude Code', steps: [
     ['In a terminal, run this:', `claude mcp add --transport http --scope user meta-ads ${META_CONNECTOR}`],
     ['Start a new chat, type /mcp, choose meta-ads and log in with Facebook.'],
-    ['Meta\'s guide also passes --client-id with your own Meta app ID. Add that if the login above doesn\'t work.'],
+    ['If the login doesn\'t work, add Meta on claude.ai with the Claude tab\'s steps instead. Claude Code picks it up when you sign in with the same Claude account.'],
   ] },
-  { id: 'chatgpt', label: 'ChatGPT', note: 'ChatGPT needs Developer mode and your own free Meta developer app. Setup guides report that only Business, Enterprise and Edu workspaces can use tools that make changes, so setting up ads may not work on Plus or Pro. Try a refresh first.', steps: [
-    ['Turn on Developer mode in ChatGPT\'s settings.'],
-    ['Add a custom connector with OAuth and paste this address:', META_CONNECTOR],
-    ['Under Advanced OAuth Settings, enter your Meta app ID as the OAuth Client ID, then log in with Facebook.'],
-    ['Start a new chat and turn the connector on.'],
+  // ChatGPT can only add Meta's connector with the member's own Meta developer app, so its tab sends them to Claude, as
+  // setup's Meta step does (S18, D-223).
+  { id: 'chatgpt', label: 'ChatGPT', note: 'Meta\'s connector works in Claude. ChatGPT can\'t add it yet.', steps: [
+    ['Add Rendr to Claude first. Open the account menu behind your initial at the top right, click Settings, pick Claude and follow its steps.'],
+    ['Then click the Claude tab above and follow its steps to add Meta.'],
   ] },
   { id: 'codex', label: 'Codex', note: 'Meta hasn\'t published steps for Codex yet, so these are the standard Codex steps. Try one small ad first.', steps: [
     ['In a terminal, run this:', `codex mcp add meta-ads --url ${META_CONNECTOR}`],
@@ -61,8 +66,10 @@ const CONNECT_APPS = [
   ] },
 ];
 
-function fill(select, items, value) {
-  select.replaceChildren(...items.map(([v, label]) => Object.assign(document.createElement('option'), { value: v, textContent: label })));
+// keepNames: the options with a value are the account's own Page, Instagram or pixel names (sent back as names), so
+// the translator never changes them.
+function fill(select, items, value, keepNames = false) {
+  select.replaceChildren(...items.map(([v, label]) => { const o = Object.assign(document.createElement('option'), { value: v, textContent: label }); if (keepNames && v) o.setAttribute('translate', 'no'); return o; }));
   select.value = items.some(([v]) => v === value) ? value : items[0]?.[0] ?? '';
 }
 
@@ -95,6 +102,7 @@ export class UploaderTab {
     this.ads = [];
     this.account = '';
     this.view = 'upload';
+    this.settingsDirty = false;   // Settings typed and not saved yet: a refresh must not overwrite them
     this.editing = null;       // the ad open in the panel
     this.set = null;           // the ad set open in its settings panel
     this.dropLine = el('div', 'up-drop-line');
@@ -108,6 +116,7 @@ export class UploaderTab {
   build() {
     const c = LAUNCH_LIMITS;
     this.root.innerHTML = `
+      <div class="up-meta-card" id="up-meta-card"></div>
       <div class="library-bar">
         <div class="segmented" id="up-view">
           <button type="button" data-view="upload" class="on">Upload</button><button type="button" data-view="settings">Settings</button><button type="button" data-view="connect">Connect</button>
@@ -129,7 +138,7 @@ export class UploaderTab {
               <select class="field up-wide" id="up-campaign" aria-label="Campaign"></select>
               <div class="up-fields" id="up-campaign-new" hidden>
                 <label class="up-label up-span">Campaign name<input class="field" id="up-c-name" maxlength="${c.nameChars}"></label>
-                <div class="up-label">Budget type<div class="segmented" id="up-c-type"><button type="button" data-v="CBO">CBO</button><button type="button" data-v="ABO">ABO</button></div></div>
+                <div class="up-label">Budget type<div class="segmented" id="up-c-type"><button type="button" data-v="CBO">Campaign budget (CBO)</button><button type="button" data-v="ABO">Ad set budgets (ABO)</button></div></div>
                 <div class="up-label" id="up-c-kind-wrap">Budget<div class="segmented" id="up-c-kind"><button type="button" data-v="daily">Daily</button><button type="button" data-v="lifetime">Lifetime</button></div></div>
                 <label class="up-label" id="up-c-amount-wrap">Amount<input class="field" id="up-c-amount" type="number" min="1" step="0.01" inputmode="decimal"></label>
                 <p class="edit-hint up-span" id="up-c-hint"></p>
@@ -143,7 +152,7 @@ export class UploaderTab {
               <p class="edit-hint">${SCHEDULE_HINT}</p>
               <label class="up-label" id="up-end-wrap" hidden>End date<input class="field" id="up-end" type="datetime-local"></label>
             </div>
-            <div class="edit-go" id="up-go"><button type="button" class="pill-btn primary" id="up-launch">Launch Ads</button><button type="button" class="pill-btn ghost" id="up-clear">Clear</button><span class="muted" id="up-go-note"></span></div>
+            <div class="edit-go" id="up-go"><button type="button" class="pill-btn primary" id="up-launch">Send as drafts</button><button type="button" class="pill-btn ghost" id="up-clear">Clear</button><span class="muted" id="up-go-note"></span></div>
             <ul class="up-problems" id="up-problems" hidden></ul>
           </section>
           <section class="edit-bin" id="up-bin">
@@ -171,16 +180,18 @@ export class UploaderTab {
             <label class="up-label">Default pixel<select class="field" id="up-s-pixel"></select></label>
             <label class="up-label">AI disclosure<select class="field" id="up-s-ai"><option value="">Not set</option><option value="OPT_IN">Made or edited with AI</option><option value="OPT_OUT">Not made with AI</option></select></label>
           </div>
-          <p class="edit-hint">EU names are for ads shown in the EU. AI disclosure is your call, so nothing is set unless you pick it.</p>
+          <p class="edit-hint">Pixel: Meta uses it to count sales from your ads. Pick the one for your store. EU beneficiary is who the ads are for, and EU payer is who pays for them. Fill both only for ads shown in the EU, and your business name is fine. AI disclosure: leave Not set unless you want your ads labeled.</p>
           <div class="up-sub"><strong>Attribution window</strong>
             <div class="up-fields up-three">
               <label class="up-label">Click<select class="field" id="up-s-click">${ATTRIBUTION.click.map((d) => `<option value="${d}">${d} day${d > 1 ? 's' : ''}</option>`).join('')}</select></label>
               <label class="up-label">Engaged view<select class="field" id="up-s-engaged"><option value="1">1 day</option><option value="0">None</option></select></label>
               <label class="up-label">View-through<select class="field" id="up-s-viewthrough"><option value="1">1 day</option><option value="0">None</option></select></label>
             </div>
+            <p class="edit-hint">How long after someone clicks or watches your ad Meta still counts a sale for it. The defaults are safe.</p>
           </div>
           <div class="up-sub"><strong>Placements</strong>
             <label class="up-check"><input type="checkbox" id="up-s-advantage"><span>Advantage+ placements</span></label>
+            <p class="edit-hint">On: Meta picks where your ads show. Off: you pick the places below.</p>
             <div class="up-checks" id="up-s-places">${PLACEMENTS.map(([k, l]) => `<label class="up-check"><input type="checkbox" data-place="${k}"><span>${l}</span></label>`).join('')}</div>
           </div>
           <div class="up-sub"><label class="up-check"><input type="checkbox" id="up-s-enh"><span><strong>Turn off creative enhancements</strong><small>Keeps Meta from changing your image, text or call to action. This turns all of them off.</small></span></label></div>
@@ -190,7 +201,7 @@ export class UploaderTab {
       <div id="up-page-connect" hidden>
         <section class="edit-ask up-connect">
           <div class="edit-head"><strong>Connect Meta to your AI agent</strong></div>
-          <p class="up-p">Your AI agent sets your ads up in Meta as drafts through Meta's own connector, and you publish them in Ads Manager. You log in with Facebook, so Create Studio never sees your Meta password or token. Your AI agent also needs Create Studio's connector, which you added during setup.</p>
+          <p class="up-p">Your AI agent sets your ads up in Meta as drafts through Meta's own connector, and you publish them in Ads Manager. You log in with Facebook, so Rendr never sees your Meta password or token. Your AI agent also needs Rendr's connector, which you added during setup.</p>
           <div class="asst-tabs" id="up-apps" role="tablist"></div>
           <div class="asst-body" id="up-app-body"></div>
           <p class="edit-hint">Meta's connector is in open beta, so some accounts may not have it yet. Meta still reviews every ad, so try a small ad account first.</p>
@@ -199,7 +210,7 @@ export class UploaderTab {
       </div>
       <div class="modal-backdrop" id="up-ad-modal" hidden>
         <form class="modal up-ad" id="up-ad-form">
-          <strong id="up-ad-title"></strong>
+          <strong id="up-ad-title" translate="no"></strong>
           <label class="up-label">Ad name<input class="field" id="up-ad-name" maxlength="${c.nameChars}"></label>
           <label class="up-label">Primary text<textarea class="field area" id="up-ad-primary" rows="6"></textarea></label>
           <label class="up-label">Headline<input class="field" id="up-ad-headline" maxlength="${c.headlineChars}"></label>
@@ -277,6 +288,8 @@ export class UploaderTab {
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
     drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); this.upload([...e.dataTransfer.files]); });
     $('up-s-save').addEventListener('click', () => this.saveSettings());
+    // Settings the person changed and has not saved stay on screen when they switch views or the lists refresh (F133).
+    for (const ev of ['input', 'change']) $('up-page-settings').addEventListener(ev, () => { this.settingsDirty = true; $('up-s-msg').textContent = 'Not saved yet. Click Save settings.'; });
     $('up-s-advantage').addEventListener('change', () => this.showPlaces());
     $('up-ad-form').addEventListener('submit', (e) => { e.preventDefault(); this.closeAd(); });
     $('up-ad-modal').addEventListener('click', (e) => { if (e.target.id === 'up-ad-modal') this.closeAd(); });
@@ -335,7 +348,7 @@ export class UploaderTab {
     if (this.planTimer) await this.flushPlan().catch(() => {});
     await this.load(true);
     if (!this.data) return;
-    if (!this.seenView) { this.seenView = true; this.setView(this.data.snapshot ? 'upload' : 'connect'); }
+    if (!this.seenView) { this.seenView = true; this.setView('upload'); }
   }
 
   async load(first = false) {
@@ -346,7 +359,7 @@ export class UploaderTab {
         if (!this.brandsHidden) { this.brandsHidden = true; const box = document.createElement('div'); box.className = 'empty-note'; box.textContent = e.message; this.root.replaceChildren(box); }
         return;
       }
-      if (first) toast(e.message);
+      if (first) toast(e.message, null, null, { error: true });
       return;
     }
     const hadSnapshot = this.data?.refreshed_at;
@@ -385,7 +398,8 @@ export class UploaderTab {
   // person publishes them.
   watchSent() {
     const l = this.data.launches.find((x) => x.id === this.sent);
-    if (batchSettled(l)) { this.resetForm(); return; }
+    // A cancelled batch is over too: the form unlocks, and the card stays to say Cancelled (F125).
+    if (batchSettled(l) || cancelled(l)) { this.resetForm(); return; }
     this.renderLock(l);
   }
 
@@ -395,9 +409,9 @@ export class UploaderTab {
     $('up-bin').inert = on;
     $('up-launch').disabled = on;
     $('up-account').disabled = on;
-    // Before the click the note ends on the one line every waiting box has (web/shared/waiting.js, D-86), for the
-    // state their AI is in now. This runs on every 5 second tick, so the line follows the status in the top bar.
-    $('up-go-note').textContent = on ? lockNote(l) : `${GO_NOTE} ${waitLine()}`;
+    // Before the click the note ends on the line for the state their AI is in now, written for before anything is sent
+    // (web/shared/waiting.js goLine, R22). This runs on every 5 second tick, so the line follows the top bar.
+    $('up-go-note').textContent = on ? lockNote(l) : `${GO_NOTE} ${goLine()}`;
   }
 
   resetForm() {
@@ -419,7 +433,7 @@ export class UploaderTab {
       await this.orderSaved;
       await api('POST', '/api/launches/draft/clear');
       this.resetForm();
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   tick() {
@@ -433,8 +447,21 @@ export class UploaderTab {
   setView(view) {
     this.view = view;
     for (const b of $('up-view').children) b.classList.toggle('on', b.dataset.view === view);
-    for (const v of ['upload', 'settings', 'connect']) $(`up-page-${v}`).hidden = v !== view;
+    this.paintView();
     if (view === 'settings') this.renderSettings();
+  }
+
+  // Never linked: the "Connect your Meta account" card is the first thing on the tab and nothing else shows until the
+  // member opens the Connect page from it (2026-12-11). Expired: the card comes back above the working tab.
+  metaState() { return metaCardState({ tab: 'uploader', accounts: this.data?.snapshot?.accounts || [], request: this.data?.refresh }); }
+
+  paintView() {
+    const state = this.view === 'connect' ? null : this.metaState();
+    for (const v of ['upload', 'settings', 'connect']) $(`up-page-${v}`).hidden = v !== this.view || (state === 'connect' && v !== 'connect');
+    $('up-view').hidden = state === 'connect';
+    if (state === this.cardState) return;
+    this.cardState = state;
+    $('up-meta-card').replaceChildren(...(state ? [metaCard(state, () => this.setView('connect'))] : []));
   }
 
   pickAccount(id) {
@@ -443,6 +470,7 @@ export class UploaderTab {
     this.plan.campaign = null;
     this.plan.ad_sets = this.plan.ad_sets.map((s) => ({ ...s, mode: 'new', id: '', audience: s.audience && { ...s.audience, custom_audiences: [] } }));   // custom audiences belong to one ad account
     $('up-account').value = id; $('up-account-main').value = id;
+    this.settingsDirty = false;   // another ad account loads its own saved values
     this.savePlan();
     this.renderForm(); this.renderAds(); this.renderSettings();
   }
@@ -458,6 +486,7 @@ export class UploaderTab {
       this.accountSig = listSig;
       for (const s of ['up-account', 'up-account-main']) fill($(s), accounts.map((a) => [a.id, a.name]), this.account);
     }
+    this.paintView();
     $('up-account').hidden = accounts.length < 2;
     $('up-account-block').hidden = accounts.length < 2;
     $('up-fresh').textContent = at ? `Lists refreshed ${ago(at)}` : 'No lists yet';
@@ -473,9 +502,9 @@ export class UploaderTab {
           : TELL_LEAD));
       const cancel = el('button', 'pill-btn ghost', 'Cancel');
       cancel.type = 'button';
-      cancel.addEventListener('click', async () => { try { await api('POST', `/api/launch-requests/${refresh.id}/dismiss`, { reason: 'Cancelled' }); await this.load(); } catch (e) { toast(e.message); } });
+      cancel.addEventListener('click', async () => { try { await api('POST', `/api/launch-requests/${refresh.id}/dismiss`, { reason: 'Cancelled' }); await this.load(); } catch (e) { toast(e.message, null, null, { error: true }); } });
       // The sentence to send sits in its own box with Copy, and Cancel at the far end, as in the Plan and Video Editing tabs.
-      s.append(sayRow(toast, cancel));
+      s.append(sayRow(refresh.id, cancel));
     } else if (refresh?.status === 'dismissed' && refresh.dismiss_reason !== 'Cancelled') {
       s.hidden = false;
       s.replaceChildren(el('strong', '', 'Your AI agent could not refresh your lists'), el('span', 'muted', refresh.dismiss_reason || ''));
@@ -483,7 +512,7 @@ export class UploaderTab {
   }
 
   async refreshLists() {
-    try { await api('POST', '/api/uploader/refresh'); toast(SENT_TOAST); await this.load(); } catch (e) { toast(e.message); }
+    try { await api('POST', '/api/uploader/refresh'); toast(SENT_TOAST); await this.load(); } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   // ---- The connect steps ----
@@ -515,12 +544,13 @@ export class UploaderTab {
   // ---- Settings ----
 
   renderSettings() {
+    if (this.settingsDirty) return;
     const a = this.accountRow;
     const s = this.settings;
     $('up-s-for').textContent = a ? `Set these once for ${a.name}.` : 'Load your lists on the Connect page first, then set these once per ad account.';
-    fill($('up-s-page'), [['', 'Pick a Page'], ...(a?.pages || []).map((p) => [p.id, p.name])], s.page_id);
-    fill($('up-s-ig'), [['', 'Use Facebook Page'], ...(a?.instagram_accounts || []).map((p) => [p.id, p.name])], s.instagram_id);
-    fill($('up-s-pixel'), [['', 'Pick a pixel'], ...(a?.pixels || []).map((p) => [p.id, p.name])], s.pixel_id);
+    fill($('up-s-page'), [['', 'Pick a Page'], ...(a?.pages || []).map((p) => [p.id, p.name])], s.page_id, true);
+    fill($('up-s-ig'), [['', 'Use Facebook Page'], ...(a?.instagram_accounts || []).map((p) => [p.id, p.name])], s.instagram_id, true);
+    fill($('up-s-pixel'), [['', 'Pick a pixel'], ...(a?.pixels || []).map((p) => [p.id, p.name])], s.pixel_id, true);
     $('up-s-benef').value = s.eu_beneficiary;
     $('up-s-payer').value = s.eu_payer;
     $('up-s-ai').value = s.ai_disclosure;
@@ -550,7 +580,9 @@ export class UploaderTab {
     try {
       const r = await api('PUT', '/api/uploader/settings', { ad_account_id: this.account, settings });
       this.data.settings[this.account] = r.settings;
+      this.settingsDirty = false;
       $('up-s-msg').textContent = 'Saved.';
+      this.refreshProblems();
     } catch (e) { $('up-s-msg').textContent = e.message; }
   }
 
@@ -585,12 +617,13 @@ export class UploaderTab {
       const cbo = c.budget_type === 'CBO';
       $('up-c-kind-wrap').hidden = !cbo;
       $('up-c-amount-wrap').hidden = !cbo;
-      $('up-c-hint').textContent = cbo ? `Budget in ${a?.currency || 'your account\'s money'}. Meta splits it across your ad sets.` : 'With ABO, you set a budget on each new ad set.';
+      $('up-c-hint').textContent = cbo ? `CBO: one budget for the whole campaign, in ${a?.currency || 'your account\'s money'}. Meta splits it across your ad sets.` : 'ABO: you set a budget on each new ad set.';
     }
     if (document.activeElement !== $('up-url')) $('up-url').value = this.plan.website_url;
     $('up-schedule').value = this.localTime(this.plan.schedule);
     $('up-end').value = this.localTime(this.plan.end_time);
     $('up-end-wrap').hidden = !needsEndDate(this.plan, a);
+    this.refreshProblems();
   }
 
   localTime(iso) {
@@ -625,6 +658,7 @@ export class UploaderTab {
     else if (!parts.length) parts.push(el('p', 'edit-hint', 'Add your ads, click Create Ad Set, then drag them in.'));
     $('up-groups').replaceChildren(...parts);
     $('up-add-set').disabled = this.plan.ad_sets.length >= LAUNCH_LIMITS.adSets;
+    this.refreshProblems();
   }
 
   // Uploads wait here until they're dragged into an ad set.
@@ -679,7 +713,7 @@ export class UploaderTab {
   // One at a time and in order, so a quick second drag can't land before the first.
   saveOrder() {
     const ads = this.ads.map(({ id, ad_set_key }) => ({ id, ad_set_key }));
-    this.orderSaved = (this.orderSaved || Promise.resolve()).then(() => api('POST', '/api/launches/draft/order', { ads })).catch((e) => toast(e.message));
+    this.orderSaved = (this.orderSaved || Promise.resolve()).then(() => api('POST', '/api/launches/draft/order', { ads })).catch((e) => toast(e.message, null, null, { error: true }));
   }
 
   group(s) {
@@ -776,12 +810,14 @@ export class UploaderTab {
     if (a.thumb_url) thumb.append(Object.assign(document.createElement('img'), { src: a.thumb_url, alt: '', loading: 'lazy' }));
     else thumb.textContent = a.kind === 'video' ? 'Video' : 'Image';
     const info = el('span', 'up-info');
-    info.append(el('span', 'name', a.name), el('span', 'sub', `${mb(a.bytes)} · ${MEDIA_FORMAT[a.mime] || a.kind}`));
+    info.append(keep(el('span', 'name', a.name)), el('span', 'sub', `${mb(a.bytes)} · ${MEDIA_FORMAT[a.mime] || a.kind}`));
     const ready = adReady(a);
     const status = el('span', `up-status${ready ? '' : ' todo'}`, a.expired ? 'File deleted' : ready ? 'Ready' : 'Needs text');
     const marks = el('span', 'up-marks');
     for (const [k, on] of Object.entries(adMarks(a))) {
-      const m = el('span', `up-mark${on ? ' on' : ''}`, k);
+      const m = el('span', `up-mark${on ? ' on' : ''}`);
+      if (on) m.append(el('span', 'up-mark-check', '✓'));
+      m.append(el('span', '', MARK_WORD[k]));
       m.title = `${MARK_NAME[k]}: ${on ? 'filled in' : 'empty'}`;
       m.setAttribute('aria-label', m.title);
       marks.append(m);
@@ -904,7 +940,7 @@ export class UploaderTab {
     const box = $('up-a-matches');
     box.hidden = !list.length;
     box.replaceChildren(...list.map((c) => {
-      const b = el('button', '', c.name);
+      const b = keep(el('button', '', c.name));
       b.type = 'button';
       b.addEventListener('mousedown', (e) => e.preventDefault());   // keeps the search box focused
       b.addEventListener('click', () => this.addCountry(c.code));
@@ -974,11 +1010,11 @@ export class UploaderTab {
     if (!a || a.ad_set_key === key) return;
     a.ad_set_key = key;
     this.renderAds();
-    try { await api('POST', `/api/launch-ads/${id}`, { ad_set_key: key }); } catch (e) { toast(e.message); }
+    try { await api('POST', `/api/launch-ads/${id}`, { ad_set_key: key }); } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   async removeAd(a) {
-    try { await api('POST', `/api/launch-ads/${a.id}/remove`); } catch (e) { toast(e.message); return; }
+    try { await api('POST', `/api/launch-ads/${a.id}/remove`); } catch (e) { toast(e.message, null, null, { error: true }); return; }
     this.ads = this.ads.filter((x) => x !== a);
     this.selected.delete(a.id);
     this.renderAds();
@@ -1048,6 +1084,12 @@ export class UploaderTab {
     if (this.adTimer) await this.flushAd(a);
     const fields = [...$('up-copy').querySelectorAll('input[data-copy]:checked')].map((b) => b.dataset.copy);
     if (!fields.length) { $('up-ad-msg').textContent = 'Pick what to copy.'; return; }
+    // It overwrites those parts on every other ad, blank ones included, and there is no undo, so it asks first (F132).
+    const n = this.ads.length - 1;
+    if (n < 1) { $('up-ad-msg').textContent = 'You have no other ads yet.'; return; }
+    const labels = COPY_FIELDS.filter(([k]) => fields.includes(k)).map(([, l]) => l);
+    const names = labels.length > 1 ? `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}` : labels[0];
+    if (!confirm(`Replace the ${names} on your other ${n} ${n === 1 ? 'ad' : 'ads'} with the ones from this ad?`)) return;
     try {
       const r = await api('POST', '/api/launches/draft/copy', { from: a.id, to: 'all', fields });
       for (const row of r.ads) { const x = this.ads.find((y) => y.id === row.id); if (x) Object.assign(x, row); }
@@ -1062,7 +1104,7 @@ export class UploaderTab {
     const box = $('up-uploads');
     const jobs = files.map((f) => {
       const row = el('div', 'upload-row');
-      const name = el('span', '', f.name);
+      const name = keep(el('span', '', f.name));
       const prog = el('span', 'progress-line'); const bar = el('i'); prog.append(bar);
       row.append(name, prog);
       box.append(row);
@@ -1084,7 +1126,7 @@ export class UploaderTab {
           this.ads.push(ad);
           row.remove();
           this.renderAds();
-        } catch (e) { name.textContent = `${f.name}: ${e.message}`; row.classList.add('failed'); setTimeout(() => row.remove(), 8000); }
+        } catch (e) { name.textContent = `${f.name}: ${e.message}`; row.classList.add('failed'); const dismiss = el('button', 'link-btn', 'Dismiss'); dismiss.type = 'button'; dismiss.addEventListener('click', () => row.remove()); row.append(dismiss); }
       }
     };
     await this.flushPlan().catch(() => {});
@@ -1127,6 +1169,7 @@ export class UploaderTab {
   }
 
   async xhr(method, url, payload, headers, onProgress) {
+    guardGuest();
     const token = await getToken();
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest();
@@ -1136,7 +1179,7 @@ export class UploaderTab {
       x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
       x.onload = () => {
         let data = {}; try { data = JSON.parse(x.responseText); } catch {}
-        if (x.status >= 200 && x.status < 300) resolve(data); else reject(new Error(data.message || `Upload failed (${x.status})`));
+        if (x.status >= 200 && x.status < 300) resolve(data); else reject(new Error(data.message || 'The upload did not work. Try again'));
       };
       x.onerror = () => reject(new Error('The upload stopped. Check your connection and try again'));
       x.send(payload);
@@ -1145,15 +1188,32 @@ export class UploaderTab {
 
   // ---- Launch ----
 
-  showProblems(list) {
+  // A problem that is fixed on the Settings page gets an Open Settings button (F128). `fromServer` is the Worker's own
+  // refusal, which the page can't recompute, so it is left alone when the form redraws.
+  showProblems(list, fromServer = false) {
     const ul = $('up-problems');
+    this.serverProblems = fromServer;
     ul.hidden = !list.length;
-    ul.replaceChildren(...list.map((p) => el('li', '', p)));
+    ul.replaceChildren(...list.map((p) => {
+      const li = el('li', '', p);
+      if (SETTINGS_LINE.test(p)) {
+        const b = el('button', 'link-btn', 'Open Settings');
+        b.type = 'button';
+        b.addEventListener('click', () => { this.setView('settings'); $('up-page-settings').scrollIntoView?.({ block: 'start' }); });
+        li.append(' ', b);
+      }
+      return li;
+    }));
   }
+
+  problems() { return launchProblems({ plan: cleanPlan(this.plan), ads: this.ads, settings: this.settings, account: this.accountRow }); }
+
+  // While the list is showing, it follows the form, so a fixed item drops off without another click on the button.
+  refreshProblems() { if (!$('up-problems').hidden && !this.serverProblems) this.showProblems(this.problems()); }
 
   async launch() {
     const btn = $('up-launch');
-    const problems = launchProblems({ plan: cleanPlan(this.plan), ads: this.ads, settings: this.settings, account: this.accountRow });
+    const problems = this.problems();
     this.showProblems(problems);
     if (problems.length) return;
     btn.disabled = true;
@@ -1165,8 +1225,8 @@ export class UploaderTab {
       this.sent = request.id;
       await this.load();
     } catch (e) {
-      this.showProblems(e.code === 'not_ready' ? [e.message] : []);
-      toast(e.message);
+      this.showProblems(e.code === 'not_ready' ? [e.message] : [], true);
+      toast(e.message, null, null, { error: true });
     } finally { btn.disabled = Boolean(this.sent); }
   }
 
@@ -1207,15 +1267,25 @@ export class UploaderTab {
     // Until the agent starts, the line says to message it, with the sentence to send in its own box with Copy.
     if (l.status === 'open' && !l.ads.some((a) => a.state !== 'waiting')) {
       const w = el('p', 'edit-hint'); w.dataset.waiting = l.launched_at || l.created_at;
-      card.append(w, sayRow(toast));
+      card.append(w, sayRow(l.id));
     }
-    if (l.status === 'done' && drafts) card.append(el('p', 'edit-hint', DRAFTS_LINE));
+    if (l.status === 'done' && drafts) {
+      card.append(el('p', 'edit-hint', DRAFTS_LINE));
+      // The way to the drafts: Ads Manager on this ad account (F126). Not a primary button: the card has none.
+      const acct = String(l.plan?.ad_account_id || '').replace(/^act_/, '');
+      if (acct) {
+        const open = el('a', 'pill-btn ghost', 'Open Ads Manager');
+        open.href = `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${acct}`;
+        open.target = '_blank'; open.rel = 'noopener';
+        card.append(open);
+      }
+    }
     if (l.summary && l.summary !== DRAFTS_LINE) card.append(el('p', 'edit-hint', l.summary));
     if (l.status === 'dismissed' && l.dismiss_reason && l.dismiss_reason !== 'Cancelled') card.append(el('p', 'edit-hint', `Your AI agent turned this down: ${l.dismiss_reason}`));
     const rows = el('ul', 'up-results');
     for (const a of l.ads) {
       const li = el('li', `up-result state-${a.state}`);
-      li.append(el('span', 'name', a.name), el('span', 'st', adStateLine(l, a)));
+      li.append(keep(el('span', 'name', a.name)), el('span', 'st', adStateLine(l, a)));
       if (a.fail_reason) li.append(el('span', 'why', a.fail_reason));
       rows.append(li);
     }
@@ -1224,14 +1294,14 @@ export class UploaderTab {
     if (l.status === 'open') {
       const x = el('button', 'pill-btn ghost', 'Cancel');
       x.type = 'button';
-      x.addEventListener('click', async () => { try { await api('POST', `/api/launch-requests/${l.id}/dismiss`, { reason: 'Cancelled' }); await this.load(); } catch (e) { toast(e.message); } });
+      x.addEventListener('click', async () => { try { await api('POST', `/api/launch-requests/${l.id}/dismiss`, { reason: 'Cancelled' }); toast('Cancelled. You can start a new batch.'); await this.load(); } catch (e) { toast(e.message, null, null, { error: true }); } });
       actions.append(x);
-    } else if (failed) {
+    } else if (failed && !cancelled(l)) {
       const r = el('button', 'pill-btn ghost', failed === 1 ? 'Retry failed ad' : `Retry ${failed} failed ads`);
       r.type = 'button';
       r.addEventListener('click', async () => {
         r.disabled = true;
-        try { await api('POST', `/api/launches/${l.id}/retry`); toast('Sent. Ads that are already in Meta stay as they are'); await this.load(); } catch (e) { toast(e.message); r.disabled = false; }
+        try { await api('POST', `/api/launches/${l.id}/retry`); toast('Sent. Ads that are already in Meta stay as they are'); await this.load(); } catch (e) { toast(e.message, null, null, { error: true }); r.disabled = false; }
       });
       actions.append(r);
     }

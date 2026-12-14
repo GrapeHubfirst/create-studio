@@ -5,7 +5,7 @@
 import { api } from './api.js';
 import { toast } from './grid.js';
 
-export const SUPPORT_EMAIL = 'support@trycreatestudio.app';
+export const SUPPORT_EMAIL = 'support@tryrendr.com';
 const SHOT_MAX = 8 * 1024 * 1024;
 const SHOT_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
@@ -18,8 +18,8 @@ const FORMS = {
   },
   idea: {
     title: 'Share an idea',
-    text: 'What would make Create Studio better for you? Every idea gets read.',
-    placeholder: 'I wish Create Studio could…',
+    text: 'What would make Rendr better for you? Every idea gets read.',
+    placeholder: 'I wish Rendr could…',
     sent: 'Thanks. Your idea is in.',
   },
   help: {
@@ -182,7 +182,6 @@ export class Support {
         page: location.pathname + location.hash,
         browser: navigator.userAgent,
         screen: `${innerWidth}x${innerHeight}`,
-        look: document.documentElement.dataset.look || '',
       };
       const shot = this.file && this.kind !== 'idea' ? { type: this.file.type, data: await toBase64(this.file) } : undefined;
       await api('POST', '/api/support', { kind: this.kind, message, context, shot });

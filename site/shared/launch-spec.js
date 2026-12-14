@@ -4,7 +4,7 @@
 import { LIMITS } from './edit-spec.js';
 
 export const LAUNCH_LIMITS = {
-  // A launch file can be 1 GB like a bin file: over 95 MB it goes up in parts (worker/launches.js), and Meta pulls it
+  // A launch file can be as big as a bin file: over one request's size it goes up in parts (worker/launches.js), and Meta pulls it
   // from its link, so its size never passes through the person's AI agent.
   adsPerBatch: 50, adSets: 20, uploadBytes: LIMITS.uploadBytes, uploadCapText: LIMITS.uploadCapText, posterBytes: 2 * 1024 * 1024,
   primaryChars: 63206, headlineChars: 255, descriptionChars: 255, nameChars: 200, urlChars: 2000, identityChars: 100,
@@ -185,11 +185,13 @@ export const DRAFTS_LINE = 'Your ads are in Meta Ads Manager as drafts. Review t
 // again to publish anyway. It never publishes on its own, and no request from a tab ever asks it to.
 export const PUBLISH_WARNING = 'If I publish them, there is a risk of Meta banning your ad account. It is safer if you go into Meta Ads Manager and click Publish yourself.';
 export const IF_ASKED = `If the user asks you to publish, do not publish yet. First tell them this: "${PUBLISH_WARNING}" Then wait for their answer. Publish only if they tell you again, after that warning, to publish anyway. Then publish only the ads they asked for, with Meta's connector, and tell them which ads you published.`;
-// Beside the Launch Ads button, before the click. The tab adds the one line every waiting box has after it (whether
+// Beside the Send as drafts button, before the click. The tab adds the one line every waiting box has after it (whether
 // their AI is listening, or what to type in the AI chat: web/shared/waiting.js, D-86).
-export const GO_NOTE = 'Your AI agent sets these up in Meta as drafts. You review and publish them in Ads Manager.';
+// F127: the button says Send as drafts, and this note says the three things a new member must know: it only builds drafts,
+// nothing goes live until they publish the drafts themselves, and building drafts costs no money.
+export const GO_NOTE = 'Your AI agent builds these in Meta as drafts, and building drafts costs nothing. Nothing goes live until you publish them yourself in Ads Manager.';
 // Under the schedule. The start time is saved on the ad sets, and it counts once the person has published.
-export const SCHEDULE_HINT = 'Your ads start once you publish them in Ads Manager. With a time set here, they wait for that time after you publish. Your own time zone.';
+export const SCHEDULE_HINT = 'Your ads start once you publish them in Ads Manager. With a time set here, they wait for that time after you publish. Times are in your own time zone.';
 const STATE_TEXT = { waiting: 'Waiting', working: 'Building', staged: 'Draft in Meta', failed: 'Failed' };
 
 // Every ad has reached its end, a draft in Meta. The page clears on this.
@@ -197,10 +199,14 @@ export const batchSettled = (l) => l?.status === 'done' && l.ads.every((a) => ['
 
 // Beside the Launch Ads button while the page is locked on a batch that was sent.
 export const lockNote = (l) => (l && l.status !== 'open' ? 'Not every ad was set as a draft. Retry above, or click Clear to start a new batch.'
-  : 'With your AI agent, which sets these up in Meta as drafts. You review and publish them in Ads Manager. This page clears once every ad is a draft.');
+  : 'Your AI agent is setting these up in Meta as drafts, so this page is locked. You review and publish them in Ads Manager. This page clears once every ad is a draft.');
+
+// A batch the person cancelled: dismissed with the reason Cancelled. Its ads never got built, so it is not a failure (F125).
+export const cancelled = (l) => l?.status === 'dismissed' && l.dismiss_reason === 'Cancelled';
 
 // The count beside a batch's name.
 export function batchLine(l) {
+  if (cancelled(l)) return 'Cancelled';
   const count = (state) => l.ads.filter((a) => a.state === state).length;
   const live = count('launched'); const drafts = count('staged'); const failed = count('failed');
   if (l.status === 'open') return l.ads.some((a) => a.state !== 'waiting') ? `${live + drafts} of ${l.ads.length} set as drafts` : 'Waiting for your AI agent';
@@ -209,6 +215,7 @@ export function batchLine(l) {
 
 // One ad's state in a batch's list.
 export function adStateLine(l, a) {
+  if (cancelled(l) && a.state === 'failed') return 'Cancelled';
   if (a.state === 'launched') return l.schedule ? 'Scheduled' : 'Live';
   return STATE_TEXT[a.state] || a.state;
 }
@@ -258,6 +265,9 @@ export function needsEndDate(plan, account) {
 
 const webAddress = (u) => { try { return ['http:', 'https:'].includes(new URL(u).protocol); } catch { return false; } };
 
+// A problem that matches this is fixed on the Settings page, and the tab puts an Open Settings button beside it (F128).
+export const SETTINGS_LINE = / in Settings$/;
+
 // Every reason this batch can't launch yet, in plain words, in the order the screen runs. Empty means it can.
 export function launchProblems({ plan, ads, settings, account, now = Date.now() }) {
   const out = [];
@@ -280,7 +290,7 @@ export function launchProblems({ plan, ads, settings, account, now = Date.now() 
     if (s.mode === 'existing' && !live?.ad_sets.some((x) => x.id === s.id)) out.push('Pick an ad set from this campaign');
     if (c && s.mode === 'new' && !copiesAudience(plan, s, account)) {
       const au = setAudience(plan, s, settings);
-      if (!au.countries.length) out.push(`Add at least one country for ${s.name || 'your ad set'}`);
+      if (!au.countries.length) out.push(`Add at least one country in ${s.name || 'your ad set'} Settings`);
       if (au.age_min > au.age_max) out.push('The lowest age must be under the highest age');
     }
   }

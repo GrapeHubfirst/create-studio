@@ -1,0 +1,413 @@
+/* Setup's Brand, Key and Create steps (web/setup.js), in the look Christian approved on 2026-12-02 (D-169, the
+   prototype "This looks banging"). Loaded after theme.css and liquid.css, and built only from liquid.css's tokens
+   (one look since 2026-12-08, D-339). Color comes from real things only: the person's brand (--su-b1, --su-b2, set
+   from the colors read off their store), the engines' own logos and real Create Studio ads. Every class is su-, so
+   nothing here touches the studio behind it. */
+.setup { display: block; background: var(--frame); overflow: clip; }
+.setup::before { display: none; }
+.setup:not([hidden]) { animation: suFade 260ms ease-out both; }
+@keyframes suFade { from { opacity: 0; } to { opacity: 1; } }
+.su-app { position: relative; isolation: isolate; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr); container: setup / inline-size; }
+/* The two lacquer loops in the corners (liquid.css's, kept inside setup so the studio's own pair is untouched). */
+.su-loop { position: absolute; z-index: 0; pointer-events: none; width: 54vmin; aspect-ratio: 1; }
+.su-loop.tl { top: -24vmin; left: -24vmin; }
+.su-loop.br { bottom: -24vmin; right: -24vmin; transform: rotate(180deg); }
+.su-loop img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: contain; }
+.su-loop .su-tint { display: none; }
+
+/* Buttons: the app's chrome material, a little bigger here */
+.su-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; gap: 9px; height: 48px; padding: 0 26px; border-radius: 999px;
+  font-variation-settings: "wdth" 112; font-weight: 620; font-size: 12.5px; letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap;
+  background: var(--chrome); color: var(--on-chrome); box-shadow: var(--chrome-edge); scale: 1; transition: transform 150ms ease-out, scale 550ms var(--spring), opacity 150ms ease; }
+.su-btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.75) 48%, transparent 66%); transform: translateX(-120%); pointer-events: none; }
+@media (hover: hover) and (pointer: fine) {
+  .su-btn:hover:not(:disabled) { scale: 1.045; }
+  .su-btn:hover:not(:disabled)::after { transform: translateX(120%); transition: transform 650ms var(--ease); }
+}
+.su-btn:active:not(:disabled) { transform: scale(0.96); }
+.su-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.su-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 18px; border-radius: 999px; font-weight: 560; font-size: 13.5px;
+  color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); text-decoration: none; white-space: nowrap; transition: transform 150ms ease-out, box-shadow 150ms ease; }
+@media (hover: hover) and (pointer: fine) { .su-ghost:hover { box-shadow: inset 0 0 0 1px var(--line-3); } }
+.su-ghost:active { transform: scale(0.96); }
+.su-link { color: var(--text-2); font-size: 13.5px; text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .su-link:hover { color: var(--text); } }
+.su-spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: currentColor; animation: suSpin 700ms linear infinite; flex: none; }
+@keyframes suSpin { to { transform: rotate(360deg); } }
+
+/* ---- The top: the mark, the numbered step bar (a floating glass pill) and the brand chip ---- */
+.su-top { position: relative; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding: 14px 22px 12px; }
+.su-logo { justify-self: start; font-size: 12px; gap: 10px; }
+.su-steps { position: relative; display: flex; gap: 4px; margin: 0; padding: 4px; list-style: none; border-radius: 18px;
+  background: var(--glass); -webkit-backdrop-filter: blur(10px) saturate(1.8); backdrop-filter: blur(10px) saturate(1.8);
+  box-shadow: inset 0 0 0 1px var(--g-edge), inset 1.8px 3px 0 -2px var(--g-hi), inset -0.3px -1px 4px 0 var(--g-lo), var(--drop); }
+.su-pill { position: absolute; top: 4px; bottom: 4px; left: 4px; width: 0; border-radius: 14px; background: var(--chrome); box-shadow: var(--chrome-edge); pointer-events: none; }
+.su-step { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 18px 0 9px; border-radius: 14px; color: var(--text-2); transition: color 200ms ease; }
+.su-n { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-variation-settings: "wdth" 125; font-weight: 700; font-size: 12.5px;
+  box-shadow: inset 0 0 0 1.5px var(--line-3); transition: background-color 250ms ease, box-shadow 250ms ease, color 250ms ease; }
+.su-n svg { position: absolute; inset: 0; margin: auto; opacity: 0; }
+.su-n svg path { stroke-dasharray: 20; stroke-dashoffset: 20; }
+.su-t { font-variation-settings: "wdth" 125; font-weight: 640; font-size: 12.5px; letter-spacing: 0.06em; text-transform: uppercase; }
+.su-step.on { color: var(--on-chrome); }
+.su-step.on .su-n { box-shadow: inset 0 0 0 1.5px currentColor; }
+.su-step.done { color: var(--text); }
+.su-step.done .su-n { background: var(--text); color: transparent; box-shadow: none; }
+.su-step.done .su-n svg { opacity: 1; color: var(--page); }
+.su-step.done .su-n svg path { stroke-dashoffset: 0; transition: stroke-dashoffset 420ms var(--ease) 120ms; }
+.su-step.on.done { color: var(--on-chrome); }
+.su-step.on.done .su-n { background: var(--on-chrome); }
+.su-step.on.done .su-n svg { color: var(--text); }
+.su-step.pop .su-n { animation: suPop 620ms var(--spring); }
+@keyframes suPop { from { transform: scale(0.7); } to { transform: scale(1); } }
+.su-chip { justify-self: end; display: inline-flex; align-items: center; gap: 9px; height: 40px; padding: 0 14px 0 5px; border-radius: 999px; max-width: 260px;
+  background: var(--glass); -webkit-backdrop-filter: blur(10px) saturate(1.8); backdrop-filter: blur(10px) saturate(1.8);
+  box-shadow: inset 0 0 0 1px var(--g-edge), inset 1.8px 3px 0 -2px var(--g-hi), var(--drop); font-weight: 620; font-size: 13px; white-space: nowrap; overflow: hidden;
+  opacity: 0; transform: translateY(-6px) scale(0.94); transition: opacity 200ms ease, transform 600ms var(--spring); pointer-events: none; }
+.su-chip.on { opacity: 1; transform: none; }
+.su-chip img { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; flex: none; }
+.su-chip:not(:has(img)) { padding-left: 14px; }
+.su-dots { display: inline-flex; gap: 3px; margin-left: 2px; }
+.su-dots i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18); }
+
+/* ---- The page: one solid rounded panel; each step springs in from the side it comes from ---- */
+/* padding: 0 undoes the app's main { padding-bottom: 80px } (theme.css), which cut every screen 80px above the panel's
+   bottom edge (2026-12-02 sweep). */
+.su-page { position: relative; z-index: 1; margin: 0 10px 10px; padding: 0; border-radius: 22px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line), var(--drop); overflow: clip; display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.su-page { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6), var(--drop); }
+.su-screen { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 48px 56px calc(56px + env(safe-area-inset-bottom, 0px)); display: grid; align-content: start; }
+/* safe: a brand card taller than the window starts at the top and scrolls, instead of being cut off above it (1280x800). */
+.su-screen[data-step="brand"] { align-content: safe center; }
+.su-screen.su-in { animation: suInR 700ms var(--spring) both, suFade 260ms ease-out both; }
+.su-screen.su-in-back { animation: suInL 700ms var(--spring) both, suFade 260ms ease-out both; }
+@keyframes suInR { from { transform: translateX(44px); } to { transform: none; } }
+@keyframes suInL { from { transform: translateX(-44px); } to { transform: none; } }
+.su-inner { width: min(1060px, 100%); margin: 0 auto; }
+.su-narrow { width: min(720px, 100%); margin: 0 auto; }
+.su-back { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: -6px 0 14px -10px; padding: 0 12px 0 8px; border-radius: 999px; color: var(--text-2); font-size: 13.5px; font-weight: 520; transition: transform 150ms ease-out, color 150ms ease; }
+@media (hover: hover) and (pointer: fine) { .su-back:hover { color: var(--text); } }
+.su-back:active { transform: scale(0.96); }
+.setup h1 { margin: 0; font-size: clamp(30px, 4.2vw, 46px); line-height: 1.02; }
+.su-lede { margin: 14px 0 0; max-width: 540px; color: var(--text-2); font-size: 16px; line-height: 1.55; text-wrap: pretty; }
+.su-lede b { color: var(--text); font-weight: 600; }
+.su-saved { margin: 10px 0 0; font-size: 13.5px; color: var(--text); }
+.su-saved:empty { display: none; }
+.su-saved.err { color: var(--neg); font-weight: 560; }
+.su-row { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 16px; }
+.su-toast { position: absolute; left: 50%; bottom: calc(26px + env(safe-area-inset-bottom, 0px)); z-index: 20; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 18px 6px 8px; border-radius: 999px; font-weight: 600; font-size: 14px;
+  background: var(--glass-read); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: inset 0 0 0 1px var(--g-edge), inset 1.8px 3px 0 -2px var(--g-hi), var(--drop);
+  transform: translate(-50%, 16px); opacity: 0; transition: opacity 200ms ease, transform 600ms var(--spring); pointer-events: none; max-width: calc(100% - 32px); }
+.su-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.su-tc { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--chrome); color: var(--on-chrome); box-shadow: var(--chrome-edge); }
+
+/* ---- 1. Brand ---- */
+.su-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.04fr); gap: 56px; align-items: center; }
+.su-linkbox { display: flex; align-items: center; gap: 8px; margin-top: 30px; padding: 6px 6px 6px 18px; border-radius: 999px; background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--line-2); transition: box-shadow 150ms ease, scale 600ms var(--spring); }
+.su-linkbox:focus-within { box-shadow: inset 0 0 0 1.5px var(--text); scale: 1.015; }
+.su-ico { flex: none; color: var(--text-3); }
+.su-linkbox input { flex: 1; min-width: 0; height: 48px; border: 0; outline: none; background: none; font-size: 16px; color: var(--text); }
+.su-linkbox input::placeholder { color: var(--text-3); }
+.su-under { display: flex; align-items: center; gap: 18px; margin-top: 16px; flex-wrap: wrap; }
+.su-reading { display: flex; align-items: center; gap: 12px; margin-top: 30px; height: 60px; padding: 0 20px; border-radius: 999px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; color: var(--text-2); }
+.su-reading [translate] { color: var(--text); font-weight: 600; }
+.su-found { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--text); color: var(--page); flex: none; }
+.su-found svg path { stroke-dasharray: none; }
+.su-checklist { margin: 26px 0 0; padding: 0; list-style: none; }
+.su-checklist li { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line); color: var(--text-3); font-size: 15px; transition: color 200ms ease; }
+.su-tick { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px var(--line-2); transition: background-color 200ms ease, box-shadow 200ms ease; }
+.su-tick svg { opacity: 0; color: var(--page); }
+.su-tick svg path { stroke-dasharray: 20; stroke-dashoffset: 20; }
+.su-checklist li.ok { color: var(--text); }
+.su-checklist li.ok .su-tick { background: var(--text); box-shadow: none; animation: suPop 560ms var(--spring); }
+.su-checklist li.ok .su-tick svg { opacity: 1; }
+.su-checklist li.ok .su-tick svg path { stroke-dashoffset: 0; transition: stroke-dashoffset 380ms var(--ease) 80ms; }
+.su-v { margin-left: auto; color: var(--text-2); font-size: 13.5px; opacity: 0; transition: opacity 200ms ease; }
+.su-checklist li.ok .su-v { opacity: 1; }
+.su-checklist li.none .su-v { opacity: 1; } /* nothing found: the words show, the tick circle stays an empty ring (F26) */
+.su-confirm { margin-top: 30px; animation: suRise 500ms var(--spring) both; }
+@keyframes suRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.su-showcase { position: relative; min-height: 500px; display: grid; align-items: center; }
+.su-fan { display: flex; flex-direction: column; justify-content: center; }
+.su-ads { position: relative; width: 100%; height: 440px; }
+.su-ads figure { position: absolute; top: 50%; left: 50%; width: 220px; aspect-ratio: 9 / 16; margin: 0; border-radius: 18px; overflow: hidden; background: #000;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 30px 60px -24px rgba(0, 0, 0, 0.55); transition: transform 700ms var(--spring); }
+.su-ads img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.su-ads figcaption { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; color: #fff; font-weight: 700; font-size: 15px; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+.su-ads figure:nth-child(1) { transform: translate(-50%, -50%) translateX(-150px) rotate(-8deg) scale(0.88); }
+.su-ads figure:nth-child(2) { transform: translate(-50%, -50%) translateX(150px) rotate(8deg) scale(0.88); }
+.su-ads figure:nth-child(3) { transform: translate(-50%, -50%); z-index: 2; }
+@media (hover: hover) and (pointer: fine) {
+  .su-fan:hover figure:nth-child(1) { transform: translate(-50%, -50%) translateX(-172px) rotate(-11deg) scale(0.9); }
+  .su-fan:hover figure:nth-child(2) { transform: translate(-50%, -50%) translateX(172px) rotate(11deg) scale(0.9); }
+}
+.su-cap { text-align: center; margin: 4px 0 0; }
+
+/* The brand card: it builds itself while the store is read, then wears the store's own colors */
+.su-card { position: relative; border-radius: 26px; overflow: hidden; color: var(--text); background: var(--panel); animation: suCardIn 700ms var(--spring) both;
+  box-shadow: 0 0 0 1px var(--line), inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.3), 0 22px 48px -28px rgba(0, 0, 0, 0.7); transition: color 600ms ease; }
+@keyframes suCardIn { from { opacity: 0; transform: scale(0.96) translateY(10px); } to { opacity: 1; transform: none; } }
+.su-card::before { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, var(--su-b2, transparent) 0%, var(--su-b1, transparent) 70%); opacity: 0; transition: opacity 900ms var(--ease); }
+.su-card.tinted { color: var(--su-ink, #F3F4F8); }
+.su-card.tinted::before { opacity: 1; }
+.su-card > * { position: relative; }
+.su-hero { height: 210px; overflow: hidden; background: var(--sunken); clip-path: inset(0 0 100% 0); transition: clip-path 800ms var(--ease); }
+.su-hero:empty { height: 18px; }
+.su-hero img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; display: block; transform: scale(1.08); transition: transform 1400ms var(--ease); }
+.su-card.s1 .su-hero { clip-path: inset(0 0 0 0); }
+.su-card.s1 .su-hero img { transform: none; }
+.su-showcase.building .su-card:not(.s1) .su-hero { clip-path: inset(0 0 0 0); animation: suShimmer 1.4s ease-in-out infinite; }
+@keyframes suShimmer { 50% { opacity: 0.55; } }
+.su-cbody { padding: 22px 26px 26px; display: grid; gap: 18px; }
+.su-name { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 52px; }
+.su-name strong { font-size: 44px; line-height: 1; overflow-wrap: anywhere; }
+.su-caret { display: inline-block; width: 3px; height: 0.8em; margin-left: 4px; background: currentColor; vertical-align: -0.04em; animation: suBlink 800ms steps(1) infinite; }
+@keyframes suBlink { 50% { opacity: 0; } }
+.su-site { font-size: 13px; opacity: 0.7; white-space: nowrap; }
+.su-about { margin: -8px 0 0; font-size: 15px; line-height: 1.5; opacity: 0; transform: translateY(6px); transition: opacity 300ms ease, transform 500ms var(--spring); }
+.su-card.s2 .su-about { opacity: 0.82; transform: none; }
+.su-label { font-variation-settings: "wdth" 112; font-weight: 560; font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.62; margin-bottom: 8px; }
+.su-photos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; min-height: 20px; }
+.su-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; display: block; outline: 1px solid rgba(255, 255, 255, 0.12); outline-offset: -1px;
+  opacity: 0; transform: scale(0.86) translateY(8px); transition: opacity 220ms ease, transform 640ms var(--spring); }
+.su-photos img.on { opacity: 1; transform: none; }
+.su-colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.su-sw { display: grid; gap: 7px; opacity: 0; transform: translateY(8px); transition: opacity 220ms ease, transform 600ms var(--spring); }
+.su-sw.on { opacity: 1; transform: none; }
+.su-sw i { display: block; height: 46px; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 0 0 1px rgba(0, 0, 0, 0.16); }
+.su-sw span { font-size: 11.5px; opacity: 0.72; font-variant-numeric: tabular-nums; }
+.su-sec { opacity: 0.3; transition: opacity 300ms ease; }
+.su-sec.lit { opacity: 1; }
+
+/* While the store is read, the empty card holds the live scan lines (web/scan-lines.js, D-173) */
+.su-card.su-scanning .su-hero { height: 120px; clip-path: inset(0 0 0 0); animation: suShimmer 1.4s ease-in-out infinite; }
+.su-card.su-scanning .su-cbody { padding: 24px 26px 28px; }
+.su-card.su-scanning .scan-top { font-size: 15px; }
+.su-card.su-scanning .scan-lines li { font-size: 15.5px; }
+
+/* "Type my brand in instead" */
+.su-type { display: grid; gap: 14px; margin-top: 28px; }
+.su-field { display: grid; gap: 8px; font-size: 14px; font-weight: 600; }
+.su-field .field { height: 52px; font-size: 16px; font-weight: 400; border-radius: 16px; background: var(--panel); }
+.su-drop { display: flex; align-items: center; justify-content: center; min-height: 96px; border-radius: 16px; box-shadow: inset 0 0 0 1.5px var(--line-2); color: var(--text-2); font-size: 14.5px; cursor: pointer;
+  background: repeating-linear-gradient(135deg, transparent 0 10px, var(--line) 10px 11px); transition: box-shadow 160ms ease; }
+@media (hover: hover) and (pointer: fine) { .su-drop:hover { box-shadow: inset 0 0 0 1.5px var(--line-3); } }
+
+/* ---- 2. Key ---- */
+.su-engines { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 30px; }
+.su-engine { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: start; padding: 20px; border-radius: 22px; text-align: left; background: var(--panel); color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), 0 22px 48px -30px rgba(0, 0, 0, 0.5); transition: transform 150ms ease-out, scale 600ms var(--spring), box-shadow 200ms ease; scale: 1; }
+@media (hover: hover) and (pointer: fine) { .su-engine:hover { scale: 1.015; } }
+.su-engine:active { transform: scale(0.97); }
+.su-engine[aria-checked="true"] { box-shadow: 0 0 0 2px var(--text), 0 22px 48px -28px rgba(0, 0, 0, 0.5); }
+.su-logo-tile { position: relative; width: 52px; height: 52px; border-radius: 14px; overflow: hidden; display: grid; place-items: center; transition: box-shadow 300ms ease; }
+.su-logo-tile img, .su-mini img, .su-tlogo img { width: 100%; height: 100%; display: block; }
+.su-logo-tile.kie, .su-mini.kie, .su-tlogo.kie { background: #fff; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.su-logo-tile.kie img, .su-mini.kie img, .su-tlogo.kie img { width: 76%; height: 76%; }
+.su-engine[aria-checked="true"] .su-logo-tile.kie { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08), 0 10px 26px -8px #1A6FD6; }
+.su-etext { display: grid; padding-right: 26px; }
+.su-nm { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 19px; font-weight: 680; line-height: 1.2; }
+.su-badge { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-variation-settings: "wdth" 112; font-weight: 640; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase;
+  background: var(--chrome); color: var(--on-chrome); box-shadow: var(--chrome-edge); }
+.su-ln { margin-top: 6px; color: var(--text-2); font-size: 14px; line-height: 1.45; }
+.su-radio { position: absolute; top: 18px; right: 18px; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--line-3); display: grid; place-items: center; transition: background-color 200ms ease, box-shadow 200ms ease; }
+.su-radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--page); transform: scale(0); transition: transform 400ms var(--spring); }
+.su-engine[aria-checked="true"] .su-radio { background: var(--text); box-shadow: none; }
+.su-engine[aria-checked="true"] .su-radio::after { transform: scale(1); }
+.su-conn { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; font-weight: 600; animation: suRise 500ms var(--spring) both; }
+
+.su-keybox { margin-top: 14px; padding: 18px; border-radius: 24px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 22px 48px -30px rgba(0, 0, 0, 0.5); }
+.su-keylabel { display: block; margin: 0 0 10px 4px; font-size: 15px; font-weight: 620; }
+.su-keyrow { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 999px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line-2); transition: box-shadow 150ms ease; }
+.su-keyrow:focus-within { box-shadow: inset 0 0 0 1.5px var(--text); }
+.su-mini { width: 34px; height: 34px; border-radius: 50%; overflow: hidden; flex: none; display: grid; place-items: center; }
+.su-keyrow input { flex: 1; min-width: 0; height: 46px; border: 0; outline: none; background: none; font-size: 15.5px; color: var(--text); }
+.su-keyrow input::placeholder { color: var(--text-3); }
+.su-keyrow .su-btn { height: 46px; }
+.su-keybox.checking .su-keyrow input { opacity: 0.55; }
+.su-keynote { margin: 10px 4px 0; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.su-keynote:empty { display: none; }
+.su-keynote.err { color: var(--neg); font-weight: 560; }
+.su-keyok { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 6px 8px 6px 6px; min-height: 58px; border-radius: 999px; background: var(--page); box-shadow: inset 0 0 0 1px var(--line-2); animation: suRise 420ms var(--spring) both; }
+.su-okc { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--chrome); color: var(--on-chrome); box-shadow: var(--chrome-edge); animation: suPop 640ms var(--spring); }
+.su-okc path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: suDraw 460ms var(--ease) 160ms forwards; }
+@keyframes suDraw { to { stroke-dashoffset: 0; } }
+.su-oktext { display: grid; }
+.su-oktext b { font-size: 16px; font-weight: 650; }
+.su-oktext > span { color: var(--text-2); font-size: 14px; }
+.su-go { margin-left: auto; display: inline-flex; align-items: center; gap: 14px; color: var(--text-2); font-size: 13.5px; padding-right: 8px; }
+.su-go .su-btn { height: 42px; }
+
+.su-guide { margin-top: 28px; padding: 26px; border-radius: 24px; background: var(--panel); box-shadow: 0 0 0 1px var(--line), 0 22px 48px -30px rgba(0, 0, 0, 0.5); }
+.su-ghead { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.su-ghead h2 { margin: 0; font-size: 17px; }
+.su-tabs { position: relative; display: inline-flex; gap: 2px; padding: 3px; border-radius: 14px; background: var(--glass); box-shadow: inset 0 0 0 1px var(--g-edge), inset 1.8px 3px 0 -2px var(--g-hi), inset -0.3px -1px 4px 0 var(--g-lo); }
+.su-tabs { background: rgba(0, 0, 0, 0.05); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+.su-tpill { position: absolute; top: 3px; bottom: 3px; left: 3px; width: 0; border-radius: 11px; background: var(--chrome); box-shadow: var(--chrome-edge); pointer-events: none; }
+.su-tabs button { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 8px; border-radius: 11px; font-weight: 600; font-size: 13.5px; color: var(--text-2); transition: color 150ms ease; }
+.su-tabs button[aria-selected="true"] { color: var(--on-chrome); }
+.su-tlogo { width: 20px; height: 20px; border-radius: 6px; overflow: hidden; display: grid; place-items: center; flex: none; }
+.su-nsteps { display: grid; gap: 4px; margin: 20px 0 0; padding: 0; list-style: none; counter-reset: su; }
+.su-nsteps li { counter-increment: su; display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: center; padding: 10px 0; font-size: 15.5px; line-height: 1.45; }
+.su-nsteps li::before { content: counter(su); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-variation-settings: "wdth" 125; font-weight: 700; font-size: 15px;
+  background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
+.su-nsteps b { font-weight: 650; }
+.su-nsteps code { font-family: inherit; font-weight: 620; padding: 1px 7px; border-radius: 6px; background: var(--raise); }
+.su-gfoot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 16px; padding-top: 18px; border-top: 1px solid var(--line); }
+.su-gfoot p { margin: 0; color: var(--text-2); font-size: 14px; }
+.su-video { margin: 22px 0 0; display: grid; gap: 10px; }
+.su-frame { border-radius: 18px; overflow: hidden; aspect-ratio: 16 / 9; background: #000; box-shadow: inset 0 0 0 1px var(--line-2); }
+.su-frame video { display: block; width: 100%; height: 100%; }
+.su-video figcaption { color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.su-video figcaption b { color: var(--text); font-weight: 620; }
+
+/* ---- 3. Create ---- */
+.su-free { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 18px; height: 34px; padding: 0 14px 0 6px; border-radius: 999px; background: var(--panel); font-weight: 600; font-size: 13.5px;
+  box-shadow: 0 0 0 1px var(--line), 0 10px 24px -16px rgba(0, 0, 0, 0.4); }
+.su-free i { display: grid; place-items: center; height: 24px; padding: 0 9px; border-radius: 999px; font-style: normal; background: var(--chrome); color: var(--on-chrome); box-shadow: var(--chrome-edge);
+  font-variation-settings: "wdth" 125; font-weight: 700; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; }
+.su-allset { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-weight: 650; font-size: 15px; color: var(--text); }
+.su-allset svg { width: 18px; height: 18px; flex: none; }
+.su-cact { margin-top: 26px; }
+.su-skip { display: inline-flex; gap: 8px; margin-left: auto; }
+.su-prog { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 26px; }
+.su-prog b { font-size: 15px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.su-bar { flex: 1; height: 4px; border-radius: 4px; background: var(--line-2); overflow: hidden; max-width: 380px; min-width: 120px; }
+.su-bar i { display: block; height: 100%; width: 100%; background: var(--chrome); transform-origin: left; transform: scaleX(0.02); transition: transform 700ms var(--ease); }
+.su-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 24px; }
+/* The app's .tile, made a plain square in this grid. */
+.su-tile.tile { flex: none; width: auto; aspect-ratio: 1; border-radius: 14px; background: var(--sunken); }
+.su-tile.tile::after { box-shadow: inset 0 0 0 1px var(--line); }
+.su-idle { position: absolute; inset: 0; background-image: radial-gradient(circle, var(--line-2) 1.4px, transparent 1.6px); background-size: 11px 11px; background-position: 5.5px 5.5px; }
+.su-app.has-brand .su-idle { background-image: radial-gradient(circle, rgba(255, 255, 255, 0.2) 1.4px, transparent 1.6px), linear-gradient(160deg, var(--su-b2), var(--su-b1) 75%); background-size: 11px 11px, 100% 100%; background-position: 5.5px 5.5px, 0 0; }
+.su-tile.pending .su-idle { display: none; }
+.su-no { position: absolute; left: 10px; top: 8px; z-index: 2; font-variation-settings: "wdth" 125; font-weight: 700; font-size: 11px; color: var(--text-3); }
+.su-app.has-brand .su-tile:not(.pending) .su-no { color: rgba(255, 255, 255, 0.7); }
+.su-tile .su-ad { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; object-fit: cover; }
+.su-tile[data-state="success"]:not(.ready) .su-ad { opacity: 0; }
+.su-tile.ready .su-ad { animation: suDevelop 900ms var(--spring) both; }
+@keyframes suDevelop { from { opacity: 0; filter: blur(14px); transform: scale(1.08); } 60% { opacity: 1; filter: none; } to { opacity: 1; transform: none; } }
+.su-tile.flash::before { content: ""; position: absolute; inset: 0; z-index: 5; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.7) 48%, transparent 66%); animation: suSweep 800ms var(--ease) both; pointer-events: none; }
+@keyframes suSweep { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+.su-tile .su-fail { position: absolute; left: 10px; bottom: 8px; z-index: 2; font-size: 11px; color: var(--text-3); }
+.su-tile.failed { background: repeating-linear-gradient(135deg, transparent 0 8px, var(--line) 8px 9px), var(--sunken); }
+.su-more { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: center; margin-top: 34px; padding: 22px; border-radius: 26px; background: var(--panel);
+  box-shadow: 0 0 0 1px var(--line), 0 22px 48px -30px rgba(0, 0, 0, 0.5); animation: suRise 640ms var(--spring) both; }
+.su-vid { position: relative; width: 168px; aspect-ratio: 9 / 16; border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 18px 40px -20px rgba(0, 0, 0, 0.6); }
+.su-vid video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.su-vid span { position: absolute; left: 8px; bottom: 8px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, 0.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.su-more h2 { margin: 0; font-size: 26px; line-height: 1.05; }
+.su-more p { margin: 10px 0 0; color: var(--text-2); font-size: 15px; line-height: 1.55; max-width: 480px; }
+.su-more .su-row { margin-top: 20px; }
+
+/* ---- Phone: the setup's own width ---- */
+@container setup (max-width: 760px) {
+  .su-top { grid-template-columns: auto 1fr; padding: 12px 14px 10px; row-gap: 12px; }
+  .su-logo .word { display: none; }
+  .su-steps { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; }
+  .su-step { flex: 1; justify-content: center; height: 42px; padding: 0 8px; gap: 8px; }
+  .su-t { font-size: 11px; letter-spacing: 0.04em; }
+  .su-chip { grid-column: 2; grid-row: 1; height: 34px; font-size: 12.5px; max-width: 220px; }
+  .su-chip img { width: 26px; height: 26px; }
+  .su-page { margin: 0 6px 6px; border-radius: 20px; }
+  .su-screen { padding: 26px 18px calc(40px + env(safe-area-inset-bottom, 0px)); }
+  .su-screen[data-step="brand"] { align-content: start; }
+  .setup h1 { font-size: 30px; }
+  .su-lede { font-size: 15px; }
+  .su-split { grid-template-columns: 1fr; gap: 0; }
+  .su-split > .su-lcol { display: contents; }
+  .su-split > .su-lcol > * { order: 1; }
+  .su-showcase { order: 2; margin-top: 24px; min-height: 0; }
+  .su-split > .su-lcol > .su-confirm { order: 3; }
+  .su-split[data-phase="reading"] .su-checklist, .su-split[data-phase="found"] .su-checklist { display: none; }
+  .su-linkbox { flex-wrap: wrap; padding: 6px; border-radius: 26px; }
+  .su-ico { margin-left: 12px; }
+  .su-linkbox input { flex: 1 1 calc(100% - 50px); }
+  .su-linkbox .su-btn { flex: 1 1 100%; }
+  .su-ads { height: 300px; }
+  .su-ads figure { width: 140px; border-radius: 14px; }
+  .su-ads figcaption { font-size: 12px; bottom: 10px; }
+  .su-ads figure:nth-child(1) { transform: translate(-50%, -50%) translateX(-92px) rotate(-8deg) scale(0.86); }
+  .su-ads figure:nth-child(2) { transform: translate(-50%, -50%) translateX(92px) rotate(8deg) scale(0.86); }
+  .su-hero { height: 150px; }
+  .su-cbody { padding: 18px; gap: 16px; }
+  .su-name strong { font-size: 34px; }
+  .su-photos, .su-colors { gap: 6px; }
+  .su-sw i { height: 36px; }
+  .su-engines { grid-template-columns: 1fr; gap: 10px; margin-top: 22px; }
+  .su-engine { padding: 16px; gap: 14px; border-radius: 20px; }
+  .su-logo-tile { width: 46px; height: 46px; }
+  .su-nm { font-size: 17px; }
+  .su-keybox { padding: 14px; border-radius: 22px; }
+  .su-keyrow { flex-wrap: wrap; border-radius: 24px; }
+  .su-keyrow input { flex: 1 1 calc(100% - 50px); }
+  .su-keyrow .su-btn { flex: 1 1 100%; }
+  .su-keyok { border-radius: 24px; padding: 10px; }
+  .su-go { margin-left: 60px; width: calc(100% - 60px); padding-right: 0; flex-wrap: wrap; }
+  .su-guide { padding: 18px; border-radius: 22px; }
+  .su-nsteps li { font-size: 15px; grid-template-columns: 34px 1fr; gap: 12px; }
+  .su-nsteps li::before { width: 34px; height: 34px; font-size: 13.5px; }
+  .su-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 22px; }
+  .su-loop { width: 80vmin; }
+  .su-loop.tl { top: -34vmin; left: -34vmin; } .su-loop.br { bottom: -34vmin; right: -34vmin; }
+  .su-bar { flex: 1 1 100%; max-width: none; order: 3; }
+  .su-more { grid-template-columns: 104px 1fr; gap: 16px; padding: 14px; align-items: start; }
+  .su-more > .su-mtext { display: contents; }
+  .su-vid { width: 104px; border-radius: 12px; grid-row: 1 / span 2; }
+  .su-vid span { display: none; }
+  .su-more h2, .su-more p { grid-column: 2; }
+  .su-more h2 { font-size: 19px; align-self: end; }
+  .su-more p { font-size: 14px; margin-top: 6px; align-self: start; }
+  .su-more .su-row, .su-more .su-saved { grid-column: 1 / -1; margin-top: 4px; }
+  .su-more .su-row .su-btn { flex: 1 1 100%; }
+}
+@container setup (max-width: 420px) {
+  .su-t { font-size: 10.5px; }
+  .su-n { width: 24px; height: 24px; font-size: 11px; }
+  /* F198: on a phone the numbered circles all show and only the current step shows its name, so a 4 step bar fits. */
+  .su-step:not(.on) .su-t { display: none; }
+  .su-step:not(.on) { flex: 0 0 auto; padding: 0 6px; }
+  .su-step.on { flex: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .setup *, .setup *::before, .setup *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-property: opacity, background-color, color !important; }
+  .su-screen.su-in, .su-screen.su-in-back { animation: suFade 200ms ease both !important; }
+  .su-btn:hover, .su-engine:hover, .su-linkbox:focus-within { scale: 1 !important; }
+}
+.su-tile.tile, .su-tile.tile[data-state="success"] { cursor: default; }
+
+/* Connect (D-178): the free ads' line, the assistant tabs inside the guide card, and "You're set." with no product. */
+.su-adsline { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; padding: 10px 14px; border-radius: 14px; font-size: 13.5px; font-weight: 540; color: var(--text); background: color-mix(in srgb, var(--su-b2, #6f7cff) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--su-b2, #6f7cff) 30%, transparent); }
+.su-asst .asst-tabs { margin-bottom: 20px; gap: 4px; }
+.su-asst .asst-tabs button { height: 40px; padding: 0 18px; font-size: 15px; }
+.su-asst ol.steps { margin: 0 0 20px; padding-left: 22px; display: grid; gap: 18px; font-size: 16.5px; line-height: 1.55; color: var(--text); }
+.su-asst ol.steps li::marker { font-weight: 700; }
+.su-asst .asst-steps > li { padding-left: 54px; min-height: 40px; }
+.su-asst .asst-steps > li::before { top: -6px; width: 40px; height: 40px; font-variation-settings: "wdth" 125; font-weight: 700; font-size: 15px; background: var(--raise); box-shadow: inset 0 0 0 1px var(--line); }
+.su-asst .asst-steps > li:first-child::before { background: var(--chrome); color: var(--on-chrome); box-shadow: var(--chrome-edge); }
+.su-asst .copy-row { padding: 8px 8px 8px 16px; }
+.su-asst .copy-row span { font-size: 15px; }
+.su-asst .asst-body > p { font-size: 15px; color: var(--text-2); line-height: 1.55; margin: 0 0 12px; }
+/* In house Connect (D-223): "Connect your AI" is the biggest button, "Use Rendr's AI instead" a smaller ghost under it */
+.su-btn.su-big { width: 100%; height: 58px; font-size: 14px; }
+.su-money { margin: 10px 0 0; font-size: 15px; font-weight: 560; color: var(--text); }
+.su-alt { margin-top: 26px; display: grid; justify-items: start; gap: 6px; }
+.su-altnote { margin: 0 4px; color: var(--text-2); font-size: 13px; line-height: 1.5; }
+/* Under the title while not connected: the way through for a member with no AI app, on the first screen. */
+.su-noai { margin: 10px 0 0; font-size: 14px; color: var(--text-2); }
+.su-noai .su-link { font-size: 14px; color: var(--text); font-weight: 560; }
+.su-noai.su-another { margin-top: 24px; }
+.su-asst .asst-go { display: inline-flex; margin-top: 12px; height: 48px; padding: 0 28px; font-size: 13px; }
+.su-cfoot { justify-content: flex-end; margin-top: 8px; }
+[data-step="connect"] .su-keybox .su-keynote { font-size: 15px; }
+.su-setlist { list-style: none; margin: 22px 0 26px; padding: 0; border-top: 1px solid var(--line); }
+.su-setlist li { display: flex; justify-content: space-between; gap: 16px; padding: 14px 2px; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--text-2); }
+.su-setlist b { color: var(--text); font-weight: 600; }
+
+/* ============================== R2 polish (2026-12-05): Connect's steps open from the start ==============================
+   The last numbered step is "In the new chat, paste this" with a big Copy button; the login line sits under the steps. */
+.su-asst .copy-row.copy-big { padding: 10px 10px 10px 18px; }
+.su-asst .copy-row.copy-big span { font-size: 15.5px; }
+.su-asst .copy-row.copy-big .pill-btn { height: 46px; padding: 0 28px; font-size: 14px; }
+.su-asst .asst-steps > li.asst-paste::before { background: var(--chrome); color: var(--on-chrome); box-shadow: var(--chrome-edge); }
+.su-asst .asst-body > p.asst-after { margin: 4px 0 0; font-size: 14px; }

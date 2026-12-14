@@ -3,29 +3,60 @@
 // credits sends one request with its models, the person's own AI agent does the work through the connector, and the
 // results come back as tiles in the plan's Dashboard project. Built from Video Editing's request loop and the composer's
 // model menus, so the menus, the estimate and the voice samples behave the same here.
-import { api } from './api.js';
+import { api, guardGuest } from './api.js';
 import { getToken } from './auth.js';
-import { toast } from './grid.js';
-import { SENT_TOAST, TELL_AGENT, waitLine, agentState, sayRow, asksList } from './shared/waiting.js';
+import { toast, fillWhy } from './grid.js';
+import { TELL_AGENT, waitLine, requestLine, agentState, isPicked, sayRow, asksList, sentNote, PICKED_NOTE, offersChat } from './shared/waiting.js';
 import { icon } from './icons.js';
-import { emptyState } from './reveal.js';
+import { scriptNodes } from './shared/script-sections.js';
+import { emptyState, loadFailed } from './reveal.js';
 import { quoteAt } from './shared/quotes.js';
 import { Composer } from './composer.js';
 import { EDIT_STYLES, STYLE_ALIASES, LIMITS } from './shared/edit-spec.js';
-import { MODELS, IMAGE_MODEL_KEYS, VIDEO_MODEL_KEYS, VOICE_MODEL_KEYS, SONG_MODEL_KEYS, FIDELITY, VOICE_SPEEDS, routeModel, allowedRatios, creditsToUsd, needsFidelityNote } from './shared/models.js';
+import { MODELS, IMAGE_MODEL_KEYS, VIDEO_MODEL_KEYS, VOICE_MODEL_KEYS, SONG_MODEL_KEYS, makerModels, makerRatios, makerResolutions, FIDELITY, VOICE_SPEEDS, routeModel, allowedRatios, creditsToUsd, creditsPerTask, needsFidelityNote, costText } from './shared/models.js';
+import { priceText, taskQuote, rdText } from './shared/pricing.js';
+import { billingMode } from './billing-mode.js';
+import { usageTab, askConsent, confirmMakeAd } from './usage-tab.js'; // Make ad's window and confirm (r2 billing)
+import { modelLabel } from './shared/rendr-words.js';
+import { FREE_TEXT, FREE_TEXT_INHOUSE } from './shared/free-ad.js';
 import { SWIPE_FILE_LIMITS } from './shared/swipe-files-spec.js';
-import { PLAN_LIMITS, TALKING_TYPES, VIDEO_DEFAULT, IMAGE_DEFAULT, VOICE_DEFAULT, SONG_DEFAULT, stepItems, stepEstimate, autoSteps, autoTotal, AUTO_REDO_NOTE, scenePlan, oldDrama, draftsFirst, draftLabel, SCENE_MODEL } from './shared/plan-spec.js';
+import { PLAN_LIMITS, TALKING_TYPES, VIDEO_DEFAULT, IMAGE_DEFAULT, VOICE_DEFAULT, SONG_DEFAULT, stepItems, stepEstimate, autoSteps, autoTotal, stepCost, totalCost, totalRd, autoRedoNote, scenePlan, oldDrama, draftsFirst, draftLabel, SCENE_MODEL, stillsOnly, AD_RATIOS, secondsRange, videoRatio, ratioNote } from './shared/plan-spec.js';
+import { keep, LANGS } from './shared/i18n-core.js';
+import { HOOK_KINDS, ORGANIC_LIMITS, keepOrganicAnswers } from './shared/organic-spec.js';
+import { enhanceStyleGrid, styleCards } from './style-cards.js';
+import { pickImages, fileFromTile } from './image-picker.js';
+import { pronounceBar } from './pronounce.js';
+import { showMore } from './shared/show-more.js';
+import { COMMISSION_PERCENT } from './shared/earn-offer.js';
+import { waitBar } from './wait-bar.js';
+import { toTop } from './scroll-top.js';
+import { SCRIPT_SECONDS, SCRIPT_SECONDS_DEFAULT, SCRIPT_SECONDS_MIN, SCRIPT_SECONDS_MAX, SCRIPT_DESCRIPTION_CHARS, scriptSeconds, describedEnough } from './shared/script-writer-spec.js';
 
 // What the Plan page says about a drama, which is made scene by scene (D-89).
 const SCENE_TIP = 'Each scene is one clip, made in one pass from your character sheets and sets.';
+// What a start frame and B-roll are, said where a member first has to understand them (F45).
+const FRAME_TIP = 'A start frame is the first picture of a clip. Your clips are made from these pictures.';
+const BROLL_TIP = 'B-roll is short clips that show what they talk about, like your product.';
 const DRAFT_TIP = 'At 1080p each scene is drafted at 480p first. After your go-ahead in chat, that same draft is rendered up to 1080p.';
 const OLD_DRAMA_NOTE = 'This plan was written before dramas were made scene by scene. Everything it made is still here and in its project. To make more of it, click Ask for changes on this page and your AI agent rewrites the plan as scenes. Your character sheets and sets are used again at no cost.';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const btn = (cls, text, onClick) => { const b = el('button', cls, text); b.type = 'button'; if (onClick) b.addEventListener('click', onClick); return b; };
+// About how tall the sticky Plan my ad bar is, with its gap from the bottom of the screen: More options counts as seen
+// only once it is above the bar (scrollCue).
+const CUE_BAR_ROOM = 130;
 const ago = (iso) => {
   const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
   return m < 1 ? 'just now' : m < 60 ? `${m} min` : `${Math.round(m / 60)} h`;
+};
+// How long ago, said whole, for the boxes that show a bare time: "just now", "5 min ago", "2 hours ago". A bare "5 min" next
+// to "You can leave this page" read like the time left (F43). The "asked ... ago" lines keep ago() and add the word themselves.
+const timeAgo = (iso) => {
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  return `${h} ${h === 1 ? 'hour' : 'hours'} ago`;
 };
 // "2 hours ago" for today, "Nov 9" before that.
 const when = (iso) => {
@@ -39,23 +70,44 @@ const when = (iso) => {
 const adTitle = (a) => a.copy?.page_name || String(a.name || '').replace(/\.(mp4|mov|png|jpe?g|webp)$/i, '') || 'Saved ad';
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const n0 = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');
+// The two upscalers the Plan page offers for its clips under 1080p (worker/upscale.js PLAN_UPSCALERS), KIE Video first.
+const PLAN_UPSCALERS = ['kie-video-upscale', 'topaz-video-upscale'];
+const UPSCALE_RES = { '1080p': '1080p', '2k': '2K', '4k': '4K' };
 const adTypeOf = (t) => { const id = STYLE_ALIASES[t] || t; return EDIT_STYLES.some((s) => s.id === id) ? id : null; };
 // An image swipe (the winning ad is a picture) has no video type: its steps and its row read as an image ad.
 const IMAGE_AD = 'image-ad';
+// The tab a plan opens in, by its kind: swipes in Swipe, organic videos in Organic, every other plan in Plan.
+const tabOf = (kind) => (kind === 'swipe' ? 'swipe' : kind === 'organic' ? 'organic' : 'plan');
 const adKeyOf = (p) => (p?.kind === 'swipe' && (p?.reference_ad?.kind === 'image' || p?.image_ad) ? IMAGE_AD : p?.ad_type);
 const typeTitle = (t) => (t === IMAGE_AD ? 'Image ad' : EDIT_STYLES.find((s) => s.id === adTypeOf(t))?.title || 'No ad type yet');
 const STEP_COLUMN = { plan: 'plan_at', voice: 'voice_done_at', cast: 'cast_done_at', frames: 'frames_done_at', clips: 'clips_done_at', broll: 'broll_done_at' };
+const ADD_BRAND_FIRST = 'Add a brand first. Press Add brand above.';
+// Under every box that asks for an ad's link: where to get one (F59). One sentence, so it translates whole. The box also
+// takes one TikTok, Instagram post or reel, YouTube video or Pinterest pin (home_chat_revamp 6.2): its own link.
+function adsLibraryHelp() {
+  const p = el('p', 'edit-hint plan-hint');
+  // The address is set on the link afterwards, so the sentence stays one line for the translator (the harvester skips markup that holds a URL).
+  p.innerHTML = '<a>Open the Meta Ads Library</a> and find the ad. Press See ad details, then copy the address from the top of your browser and paste it here. A TikTok, Instagram, YouTube or Pinterest link works too.';
+  Object.assign(p.querySelector('a'), { href: 'https://www.facebook.com/ads/library/', target: '_blank', rel: 'noopener' });
+  return p;
+}
 // Each page's name in the step bar (PRD §9.5).
 function stepLabel(step, adType, { short = false } = {}) {
+  // An organic video has no script to add: its first step is picking the hooks (F51).
+  if (step === 'script' && adType === 'organic') return 'Hooks';
   const t = adTypeOf(adType);
   if (step === 'cast') return t === 'drama' && !short ? 'Characters and sets' : 'Characters';
   if (step === 'clips') return t === 'voiceover-broll' ? 'B-roll clips' : TALKING_TYPES.includes(t) ? 'Talking clips' : 'Clips';
   if (step === 'frames' && adType === IMAGE_AD) return 'Image ads';
+  // Hand-drawn Stories: the frames are the ad's own pictures (no clips are made from them).
+  if (step === 'frames' && t === 'hand-drawn') return 'Drawings';
   return { script: 'Script', plan: 'Plan', voice: 'Voice', frames: 'Start frames', broll: 'B-roll clips' }[step] || step;
 }
 const SCRIPT_TYPES = { pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown' };
 const VOICE_TYPES = { mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4' };
 const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
+// The made-with name of a character photo the person uploaded on the Characters page (worker/plans.js uploadCastPhoto).
+const PHOTO_MADE_WITH = 'Your photo';
 const REFERENCE_TYPES = { mp4: 'video/mp4', mov: 'video/quicktime' };
 // A swipe's winning ad may be an image ad too (PRD swipe-engine-remake §9 item 10), up to 30 MB.
 const REFERENCE_IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
@@ -64,6 +116,22 @@ const SINGER = [{ value: 'any', label: 'Any' }, { value: 'm', label: 'Male' }, {
 const SCRIPT_MAX = 25 * 1024 * 1024;
 const PHOTO_MAX = 20 * 1024 * 1024;
 const PDF_WAIT_MS = 3 * 60000;
+// Write my script for me (T-330): its lengths (web/shared/script-writer-spec.js, shared with the Worker), its one line's
+// longest, and what it says once the day's scripts are used (worker/script-writer.js SCRIPTS_PER_DAY and SCRIPT_LIMIT_LINE
+// say the same). A write that has not answered in WRITE_TIMEOUT_MS ends with a line and a Try again; the bar fills over
+// about WRITE_BAR_MS (the writer takes 30 to 40 seconds).
+const WRITE_SECONDS = SCRIPT_SECONDS;
+const WRITE_NOTE_CHARS = 300;
+const WRITE_TIMEOUT_MS = 90000;
+const WRITE_BAR_MS = 35000;
+const WRITE_NEED_BRAND = 'Pick a brand or describe your product';
+// The bounds are written out so the line can be translated; tests/unit/plan-script-writer-box.test.js holds them to the spec.
+const WRITE_NEED_LENGTH = 'Pick a length from 5 to 180 seconds';
+// How long a script writer pick waits for another before it is saved (pickPatch).
+const PICK_SAVE_MS = 250;
+const WRITE_TIMEOUT_LINE = 'The writer took too long, so nothing changed and nothing was charged. Try again, or paste your own script.';
+const WRITE_FAILED_LINE = 'The writer had a problem, so nothing changed and nothing was charged. Try again, or paste your own script.';
+const WRITE_LIMIT_LINE = "You've written 20 scripts today. You can write more tomorrow, and you can still paste your own script.";
 const CHANGE_CLEARS = 'Changing this clears the later steps, so you\'ll say yes to them again.';
 // Reasons the person gave themselves, never shown as "turned down".
 const OWN_REASONS = ['Cancelled', 'Plan deleted', 'You uploaded your own voiceover', 'You skipped B-roll'];
@@ -75,10 +143,14 @@ const sigOf = (v) => JSON.stringify(v, (k, x) => (k === 'preview_url' || k === '
 // tab lists plans from a script; the Swipe tab (swipe: true) lists swipes, opens on a box that takes a winning ad's
 // link or file, and shows the person's brands on top. A plan's pages are the same in both.
 export class PlanTab {
-  constructor(root, { swipe = false } = {}) {
+  // offer(): the app's upgrade offer, for a Starter who meets a Pro feature (the script writer, D-331).
+  constructor(root, { swipe = false, organic = false, offer = null } = {}) {
     this.root = root;
+    this.offer = offer;
     this.swipe = swipe;
-    this.base = swipe ? 'swipe' : 'plan';
+    // The Organic tab (PRD create-studio-organic-tab): a third mode, with the person's brands on top like Swipe.
+    this.organic = organic;
+    this.base = swipe ? 'swipe' : organic ? 'organic' : 'plan';
     this.account = { role: null, claude_connected: null, eleven: true, openai: true, auto: false };
     this.planId = null;      // the open plan
     this.view = null;        // its last planView
@@ -96,14 +168,23 @@ export class PlanTab {
     this.build();
     document.addEventListener('click', (e) => { if (!e.target.closest?.('.control')) this.closeMenus(); });
     setInterval(() => this.tick(), 5000);
+    // The waiting box follows the top bar the moment the page hears from the Worker (web/shared/waiting.js setAgent).
+    window.addEventListener('cs:agent', () => { if (this.view && !this.root.hidden) this.renderStatus(); });
   }
 
   // Who is looking: the owner bills the team's keys; a customer their own (setAccount from app.js after /api/me).
+  // A plan opened by its link can arrive before /api/me does, and its page was then picked without knowing the Auto
+  // mode switch (defaultPage), so the first account picks it again, unless the person chose the page themselves.
   setAccount(a) {
+    const first = !this.accountKnown;
+    this.accountKnown = true;
     this.account = { ...this.account, ...a };
+    if (first && this.view && this.pageByDefault) this.page = this.defaultPage();
     if (this.view && !this.root.hidden) this.render();
   }
   get hasOpenAI() { return this.account.openai !== false; }
+  // A customer with no KIE key of their own sees every model greyed, with the key pop-up (Composer.menuControl).
+  get needsKey() { return this.account.kie === false; }
   // The top bar's Auto mode switch (D-83). Off, every page here is what it was before the switch existed.
   get auto() { return this.account.auto === true; }
 
@@ -114,17 +195,20 @@ export class PlanTab {
       ${this.swipe ? `<div class="segmented swipe-views" id="swipe-views"><button type="button" data-v="mine">My swipes</button><button type="button" data-v="files">Swipe Files</button></div>
       <section class="plan-wrap" id="swipe-files" hidden></section>` : ''}
       <section class="plan-wrap" id="plan-history">
-        <div id="plan-faces-block" hidden><p class="plan-label">${this.swipe ? 'Your brands' : 'Your characters'}</p><div class="plan-faces" id="plan-faces"></div></div>
+        <div id="plan-faces-block" hidden><p class="plan-label">${this.swipe || this.organic ? 'Your brands' : 'Your characters'}</p><div class="plan-faces" id="plan-faces"></div></div>
+        ${this.organic ? `<div class="swipe-start" id="organic-start">
+          <p class="muted">Pick your brand and a hook that stops the scroll. Your AI agent writes it, makes every clip and edits a short video for TikTok and Reels.</p>
+          <button class="pill-btn primary" type="button" id="organic-new">New organic video</button>
+        </div>` : ''}
         ${this.swipe ? `<div class="swipe-start" id="swipe-start">
-          <h2 class="plan-title">Swipe a winning ad</h2>
           <p class="muted">Remake any ad that already works for your brand, beat for beat. Your AI agent studies it, rewrites it for your product and makes it.</p>
-          <div class="swipe-start-link"><input class="field" id="swipe-start-url" type="url" maxlength="500" placeholder="Paste a Meta Ads Library link"><button class="pill-btn primary" type="button" id="swipe-start-get">Get the ad</button></div>
+          <div class="swipe-start-link"><input class="field" id="swipe-start-url" type="url" maxlength="500" placeholder="Paste the ad's link (Meta Ads Library, TikTok, Instagram, YouTube or Pinterest)"><button class="pill-btn primary" type="button" id="swipe-start-get">Get the ad</button></div>
           <div class="clean-drop swipe-start-drop" id="swipe-start-drop"><p>or drop its video or image here</p><button class="link-btn" type="button" id="swipe-start-pick">choose a file</button><input type="file" id="swipe-start-file" accept=".mp4,.mov,.png,.jpg,.jpeg,.webp,video/mp4,video/quicktime,image/png,image/jpeg,image/webp" hidden></div>
         </div>` : ''}
         <div id="plan-resume-slot"></div>
         <div class="plan-bar">
-          <p class="plan-label">${this.swipe ? 'All swipes' : 'All plans'}</p>
-          ${this.swipe ? '' : `<form class="edit-new" id="plan-new"><input class="field" id="plan-new-name" maxlength="${PLAN_LIMITS.nameChars}" placeholder="Name your new plan"><button class="pill-btn primary" type="submit">New plan</button></form>`}
+          <p class="plan-label">${this.swipe ? 'All swipes' : this.organic ? 'All organic videos' : 'All plans'}</p>
+          ${this.swipe || this.organic ? '' : `<form class="edit-new" id="plan-new"><input class="field" id="plan-new-name" maxlength="${PLAN_LIMITS.nameChars}" placeholder="Name your new plan"><button class="pill-btn primary" type="submit">New plan</button></form>`}
         </div>
         <div class="empty-note" id="plan-empty" hidden></div>
         <div class="plan-rows" id="plan-rows"></div>
@@ -143,6 +227,7 @@ export class PlanTab {
     this.$ = (id) => this.root.querySelector(`#${id}`);
     if (this.swipe) {
       const file = this.$('swipe-start-file'); const drop = this.$('swipe-start-drop');
+      this.root.querySelector('#swipe-start .swipe-start-link').after(adsLibraryHelp());
       this.$('swipe-start-get').addEventListener('click', () => this.startSwipe({ url: this.$('swipe-start-url').value }));
       this.$('swipe-start-url').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.startSwipe({ url: this.$('swipe-start-url').value }); } });
       this.$('swipe-start-pick').addEventListener('click', () => file.click());
@@ -155,6 +240,8 @@ export class PlanTab {
         if (v === 'files' && !this.filesOpen) this.openFiles(this.folderId);
         if (v === 'mine' && this.filesOpen) this.openHistory();
       });
+    } else if (this.organic) {
+      this.$('organic-new').addEventListener('click', () => this.startOrganic());
     } else {
       this.$('plan-new').addEventListener('submit', (e) => { e.preventDefault(); this.create(); });
     }
@@ -184,6 +271,7 @@ export class PlanTab {
   async openHistory() {
     this.planId = null; this.view = null; this.sig = null;
     this.showSection('history');
+    if (!this.items) this.$('plan-rows').replaceChildren(this.skeleton('rows'));
     history.replaceState(null, '', `#${this.base}`);
     await this.loadHistory(true);
   }
@@ -192,11 +280,17 @@ export class PlanTab {
     let items; let chars;
     try {
       // The Swipe tab shows the person's brands where the Plan tab shows saved characters.
-      [{ items }, { items: chars }] = await Promise.all([api('GET', '/api/plans'), api('GET', this.swipe ? '/api/brands' : '/api/characters')]);
-    } catch (e) { this.$('plan-empty').hidden = false; this.$('plan-empty').textContent = e.message; this.emptyDrawn = false; return; }
+      [{ items }, { items: chars }] = await Promise.all([api('GET', '/api/plans'), api('GET', this.swipe || this.organic ? '/api/brands' : '/api/characters')]);
+    } catch (e) {
+      if (!force) return; // a failed 5 s check leaves the list alone
+      this.listSig = null; this.emptyDrawn = false;
+      this.$('plan-rows').replaceChildren();
+      loadFailed(this.$('plan-empty'), e.message, () => this.openHistory());
+      return;
+    }
     if (this.planId) return;
     // Each tab lists its own kind: swipes in Swipe, plans from a script in Plan.
-    items = items.filter((p) => !this.hiddenPlans.has(p.id) && (p.kind === 'swipe') === this.swipe);
+    items = items.filter((p) => !this.hiddenPlans.has(p.id) && tabOf(p.kind) === this.base);
     const sig = JSON.stringify([items.map((p) => [p.id, p.name, p.ad_type, p.steps, p.stage, p.waiting, p.filmstrip.length, p.updated_at]), chars.map((c) => c.id), [...this.hiddenChars], [...this.hiddenPlans]]);
     if (!force && sig === this.listSig) return;
     this.listSig = sig;
@@ -206,14 +300,16 @@ export class PlanTab {
     this.$('plan-empty').hidden = items.length > 0;
     if (!items.length && !this.emptyDrawn) {
       this.emptyDrawn = true;
-      emptyState(this.$('plan-empty'), this.swipe ? 'No swipes yet. Paste a winning ad\'s link above, or drop its video or image, and your AI agent remakes it for your brand.' : 'No plans yet. Name one, drop in your script, and your AI agent plans every scene.', quoteAt(Math.floor(Math.random() * 1000)));
+      emptyState(this.$('plan-empty'), this.swipe ? 'No swipes yet. Paste a winning ad\'s link above, or drop its video or image, and your AI agent remakes it for your brand.'
+        : this.organic ? 'No organic videos yet. Press New organic video, pick your brand and a hook, and your AI agent makes the rest.'
+          : 'No plans yet. Name one, drop in your script, and your AI agent plans every scene.', quoteAt(Math.floor(Math.random() * 1000)));
     }
     this.$('plan-rows').replaceChildren(...items.map((p) => this.row(p)));
   }
 
   // "Your characters": round faces cut from each saved sheet, each with a delete x and Undo.
   renderFaces() {
-    if (this.swipe) return this.renderBrands();
+    if (this.swipe || this.organic) return this.renderBrands();
     const chars = (this.chars || []).filter((c) => !this.hiddenChars.has(c.id));
     this.$('plan-faces-block').hidden = !chars.length;
     this.$('plan-faces').replaceChildren(...chars.map((c) => {
@@ -234,7 +330,7 @@ export class PlanTab {
       const ph = el('div', 'ph');
       const src = b.photo_previews?.[0];
       if (src) ph.append(Object.assign(document.createElement('img'), { src, alt: '', loading: 'lazy' }));
-      f.append(ph, el('span', '', b.name));
+      f.append(ph, keep(el('span', '', b.name)));
       f.title = `Open ${b.name} in Brands`;
       f.addEventListener('click', () => go(`#brands/${b.id}`));
       return f;
@@ -253,7 +349,7 @@ export class PlanTab {
   // leaves nothing behind and says why.
   async startSwipe({ url = '', file = null }) {
     const link = String(url || '').trim();
-    if (!file && !link) { toast('Paste the ad\'s Meta Ads Library link, or drop its video or image'); this.$('swipe-start-url').focus(); return; }
+    if (!file && !link) { toast('Paste the ad\'s link, or drop its video or image'); this.$('swipe-start-url').focus(); return; }
     const box = this.$('swipe-start');
     if (box.classList.contains('busy')) return;
     if (file) {
@@ -264,12 +360,12 @@ export class PlanTab {
       if (file.size > LIMITS.uploadBytes) { toast(`Files can be up to ${LIMITS.uploadCapText}`); return; }
     }
     box.classList.add('busy');
-    const status = el('p', 'muted swipe-start-status', file ? `Uploading ${file.name}` : 'Getting the ad from the Meta Ads Library. This takes up to a minute.');
+    const status = el('p', 'muted swipe-start-status', file ? `Uploading ${file.name}` : 'Getting the ad from its link. This takes up to a minute.');
     box.append(status);
     let made = null;
     try {
       const base = file ? file.name.replace(/\.[^.]+$/, '') : 'the winning ad';
-      made = await api('POST', '/api/plans', { name: `Swipe of ${base}`.slice(0, PLAN_LIMITS.nameChars), kind: 'swipe' });
+      made = await api('POST', '/api/plans', { name: `Swipe of ${base}`.slice(0, PLAN_LIMITS.nameChars), kind: 'swipe', site_language: localStorage.getItem('cs-lang') || 'en' });
       let v;
       if (file) {
         const ext = file.name.split('.').pop().toLowerCase();
@@ -279,7 +375,7 @@ export class PlanTab {
           : await this.xhr('POST', `/api/plans/${made.id}/reference`, file, { 'Content-Type': type, 'X-File-Name': encodeURIComponent(file.name) }, (p) => { status.textContent = `Uploading ${file.name} · ${Math.round(p * 100)}%`; });
       } else {
         v = await api('POST', `/api/plans/${made.id}/reference/link`, { url: link });
-        const page = v.plan.reference_ad?.copy?.page_name;
+        const page = v.plan.reference_ad?.copy?.page_name || v.plan.reference_ad?.copy?.author;
         if (page) await api('PATCH', `/api/plans/${made.id}`, { name: `Swipe of ${page}`.slice(0, PLAN_LIMITS.nameChars) });
       }
       const brands = (this.chars || []);
@@ -287,7 +383,7 @@ export class PlanTab {
       this.$('swipe-start-url').value = '';
       this.openPlan(made.id, 'script');
     } catch (e) {
-      toast(e.message);
+      toast(e.message, null, null, { error: true });
       if (made) await api('POST', `/api/plans/${made.id}/delete`).catch(() => {});
     } finally {
       box.classList.remove('busy');
@@ -299,7 +395,7 @@ export class PlanTab {
     const f = el('div', `plan-face${cls}`);
     const ph = el('div', 'ph');
     if (c.preview_url) ph.append(Object.assign(document.createElement('img'), { src: c.preview_url, alt: '', loading: 'lazy' }));
-    f.append(ph, el('span', '', c.name));
+    f.append(ph, keep(el('span', '', c.name)));
     f.title = c.about || c.name;
     return f;
   }
@@ -309,34 +405,36 @@ export class PlanTab {
     this.hiddenChars.add(c.id);
     this.renderFaces();
     let undone = false;
-    const timer = setTimeout(async () => {
+    let timer;
+    const run = async () => {
       if (undone) return;
-      try { await api('POST', `/api/characters/${c.id}/delete`); } catch (e) { toast(e.message); }
+      try { await api('POST', `/api/characters/${c.id}/delete`); } catch (e) { toast(e.message, null, null, { error: true }); }
       this.hiddenChars.delete(c.id);
       if (!this.planId) this.loadHistory(true).catch(() => {});
-    }, 6500);
+    };
     toast(`${c.name} deleted`, 'Undo', () => {
       undone = true; clearTimeout(timer);
       this.hiddenChars.delete(c.id);
       this.renderFaces();
-    });
+    }, { onShow: () => { timer = setTimeout(run, 6500); } });
   }
 
   deletePlan(p) {
     this.hiddenPlans.add(p.id);
     this.loadHistory(true).catch(() => {});
     let undone = false;
-    const timer = setTimeout(async () => {
+    let timer;
+    const run = async () => {
       if (undone) return;
-      try { await api('POST', `/api/plans/${p.id}/delete`); } catch (e) { toast(e.message); }
+      try { await api('POST', `/api/plans/${p.id}/delete`); } catch (e) { toast(e.message, null, null, { error: true }); }
       this.hiddenPlans.delete(p.id);
       if (!this.planId) this.loadHistory(true).catch(() => {});
-    }, 6500);
+    };
     toast(`${p.name} deleted`, 'Undo', () => {
       undone = true; clearTimeout(timer);
       this.hiddenPlans.delete(p.id);
       this.loadHistory(true).catch(() => {});
-    });
+    }, { onShow: () => { timer = setTimeout(run, 6500); } });
   }
 
   // "Pick up where you left off": the newest plan not done yet, with its next step and how many things it makes.
@@ -354,12 +452,12 @@ export class PlanTab {
     }
     const card = el('div', 'plan-resume');
     const left = el('div');
-    const next = p.waiting ? 'Waiting for your AI agent' : p.stage === 'script' ? 'Next: Add your script'
+    const next = p.waiting ? 'Waiting for your AI agent' : p.stage === 'script' ? (adKeyOf(p) === 'organic' ? 'Next: Pick your hooks' : 'Next: Add your script')
       : `Next: ${stepLabel(p.stage, adKeyOf(p))}${this.resume.count ? `, ${this.resume.count} to make` : ''}`;
-    left.append(el('p', 'plan-label', 'Pick up where you left off'), el('h2', 'plan-title', p.name), el('div', 'next', `${typeTitle(adKeyOf(p))} · ${next}`));
+    left.append(el('p', 'plan-label', 'Pick up where you left off'), keep(el('h2', 'plan-title', p.name)), el('div', 'next', `${typeTitle(adKeyOf(p))} · ${next}`));
     const right = el('div', 'right');
     if (p.filmstrip.length) right.append(this.film(p));
-    right.append(btn('pill-btn primary', 'Continue', () => this.openPlan(p.id)));
+    right.append(btn('pill-btn', 'Continue', () => this.openPlan(p.id))); // a white pill: the page's one black button is its first action (round 7, W11)
     card.append(left, right);
     slot.replaceChildren(card);
   }
@@ -368,13 +466,13 @@ export class PlanTab {
   row(p) {
     const r = el('div', 'plan-row');
     const name = el('div');
-    name.append(el('div', 'name', p.name), el('div', 'sub', `${p.kind === 'swipe' ? 'Swipe · ' : ''}${typeTitle(adKeyOf(p))} · ${when(p.updated_at)}`));
+    name.append(keep(el('div', 'name', p.name)), el('div', 'sub', `${p.kind === 'swipe' ? 'Swipe · ' : ''}${typeTitle(adKeyOf(p))} · ${when(p.updated_at)}`));
     // A waiting plan keeps its filmstrip; the waiting note sits under its step bar (PRD §9.5).
     const steps = el('div', 'plan-row-steps');
     steps.append(this.progress(['script', ...p.steps], p.stage, adKeyOf(p)));
     if (p.waiting) steps.append(el('span', 'plan-waiting', 'Waiting for your AI agent'));
     const done = p.stage === 'done';
-    const go = btn('pill-btn ghost', done || p.waiting ? 'Open' : `Continue: ${p.stage === 'script' ? 'Script' : stepLabel(p.stage, adKeyOf(p))}`, (e) => { e.stopPropagation(); this.openPlan(p.id); });
+    const go = btn('pill-btn ghost', done || p.waiting ? 'Open' : `Continue: ${stepLabel(p.stage, adKeyOf(p))}`, (e) => { e.stopPropagation(); this.openPlan(p.id); });
     // The trash beside Open or Continue deletes the plan, with Undo (the owner, 2026-11-12).
     const trash = btn('plan-trash', '', (e) => { e.stopPropagation(); this.deletePlan(p); });
     trash.innerHTML = icon('trash', 16); trash.setAttribute('aria-label', `Delete ${p.name}`); trash.title = 'Delete plan';
@@ -420,44 +518,70 @@ export class PlanTab {
     const name = this.$('plan-new-name').value.trim();
     if (!name) { this.$('plan-new-name').focus(); toast(kind === 'swipe' ? 'Name your swipe first' : 'Name your plan first'); return; }
     try {
-      const p = await api('POST', '/api/plans', kind === 'swipe' ? { name, kind } : { name });
+      const p = await api('POST', '/api/plans', { name, ...(kind === 'swipe' ? { kind } : {}), site_language: localStorage.getItem('cs-lang') || 'en' });
       this.$('plan-new-name').value = '';
       this.openPlan(p.id, 'script');
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message, null, null, { error: true }); }
+  }
+
+  // The shapes of a page while it loads (theme.css .plan-skel): the head, the step bar and two cards for a plan, a few
+  // rows for the list. Never a blank screen.
+  skeleton(kind) {
+    const s = el('div', `plan-skel${kind === 'page' ? '' : ' rows'}`);
+    s.setAttribute('aria-busy', 'true'); s.setAttribute('aria-label', 'Loading');
+    const shapes = kind === 'page' ? ['h', 'bar', 'card', 'card short'] : ['row', 'row', 'row'];
+    s.append(...shapes.map((c) => el('i', c)));
+    return s;
   }
 
   // ---- One plan ----
 
   async openPlan(id, page = null) {
-    if (this.planId !== id) { this.models = {}; this.pasting = false; }
+    if (this.planId !== id) { this.models = {}; this.pasting = false; this.pasteDraft = ''; this.writer = null; this.hiddenScript = null; this.moreOpen = undefined; }
     this.brands = null; // read again: a brand may have been made in the Brands tab meanwhile
     this.planId = id; this.view = null; this.sig = null; this.page = null; this.wantPage = page || null;
+    this.organicLocal = null; // an organic video's page 1 answers as last picked (holdOrganic)
     this.showSection('page');
-    this.$('plan-page').replaceChildren();
+    this.drawn = null;
+    this.$('plan-page').classList.remove('enter');
+    this.$('plan-page').replaceChildren(this.skeleton('page'));
     history.replaceState(null, '', `#${this.base}/${id}`);
-    try { await this.refresh(true); } catch (e) { toast(e.message); this.openHistory(); }
+    try { await this.refresh(true); } catch (e) { toast(e.message, null, null, { error: true }); this.openHistory(); }
   }
 
   async refresh(force = false) {
     if (!this.planId) return;
     const id = this.planId;
+    const seq = this.liveSeq;
     const v = await api('GET', `/api/plans/${id}`);
     if (this.planId !== id || v.plan.id !== id) return;
+    // A pick still saving, or made while this read was out (livePatch), is newer than what it brings back: the next
+    // poll reads it.
+    if (!force && (this.livePending || seq !== this.liveSeq)) return;
     // A swipe opens in the Swipe tab and a plan in the Plan tab (an older link, or Back to your plan from Brands).
-    if ((v.plan.kind === 'swipe') !== this.swipe) {
+    if (tabOf(v.plan.kind) !== this.base) {
       this.planId = null;
-      document.dispatchEvent(new CustomEvent('cs:go', { detail: { hash: `#${v.plan.kind === 'swipe' ? 'swipe' : 'plan'}/${id}` } }));
+      document.dispatchEvent(new CustomEvent('cs:go', { detail: { hash: `#${tabOf(v.plan.kind)}/${id}` } }));
       return;
     }
+    // A new member's free ad: its meter and its state ride beside the plan (PRD trial-growth-free-first-ad §9.10).
+    if (v.plan.kind === 'free') {
+      const f = await api('GET', '/api/free-ad').catch(() => null);
+      const before = JSON.stringify(this.freeAd || null);
+      this.freeAd = f?.free_ad || null;
+      if (JSON.stringify(this.freeAd) !== before) force = true;
+    } else this.freeAd = null;
     this.apply(v, force);
   }
 
   apply(v, force = false) {
+    keepOrganicAnswers(v, this.organicLocal);
     const sig = sigOf(v);
     const changed = force || sig !== this.sig;
     this.view = v; this.sig = sig;
     if (!this.page || !this.reached(this.page)) {
-      this.page = this.wantPage && this.reached(this.wantPage) ? this.wantPage : this.defaultPage();
+      this.pageByDefault = !(this.wantPage && this.reached(this.wantPage));
+      this.page = this.pageByDefault ? this.defaultPage() : this.wantPage;
       this.wantPage = null;
     }
     if (changed) { if (!force && this.busy()) this.pending = true; else this.render(); }
@@ -499,8 +623,9 @@ export class PlanTab {
   go(page) {
     if (!this.reached(page)) return;
     this.page = page;
+    this.pageByDefault = false;
     this.render();
-    window.scrollTo({ top: 0 });
+    toTop();
   }
 
   render() {
@@ -509,26 +634,34 @@ export class PlanTab {
     const box = this.$('plan-page');
     // Keep what the person is typing in the description through a redraw.
     const brief = this.root.querySelector('#plan-brief');
-    const keep = brief && document.activeElement === brief ? { value: brief.value, start: brief.selectionStart, end: brief.selectionEnd } : null;
+    const typing = brief && document.activeElement === brief ? { value: brief.value, start: brief.selectionStart, end: brief.selectionEnd } : null;
     const { plan } = this.view;
     const page = this.page;
     const pages = this.pages();
     const head = el('div', 'plan-head');
-    const back = btn('pill-btn ghost back', page === 'script' ? (this.swipe ? '‹ All swipes' : '‹ All plans') : '‹ Back', () => {
+    const back = btn('pill-btn ghost back', page === 'script' ? (this.swipe ? '‹ All swipes' : this.organic ? '‹ All organic videos' : '‹ All plans') : '‹ Back', () => {
       if (page === 'script') this.openHistory(); else this.go(pages[pages.indexOf(page) - 1]);
     });
     back.id = 'plan-back';
-    head.append(back, el('h2', 'plan-title', plan.name), el('span', 'spacer'));
+    head.append(back, keep(el('h2', 'plan-title', plan.name)), el('span', 'spacer'));
     if (this.canChange(page)) head.append(btn('pill-btn ghost', 'Ask for changes', () => this.openChange()));
-    if (plan.project) head.append(btn('pill-btn ghost', 'Go to project', () => this.openProject()));
-    if (plan.project && this.hasClips()) head.append(this.editorButton('pill-btn ghost'));
+    if (plan.project) head.append(btn('pill-btn ghost plan-head-go', 'Go to project', () => this.openProject()));
+    if (plan.project && this.hasClips()) head.append(this.editorButton('pill-btn ghost plan-head-go'));
     const bar = this.progress(pages, page, adKeyOf(plan), { done: (p) => this.isDone(p), onPick: (p) => this.go(p), reached: (p) => this.reached(p) });
     const body = page === 'script' ? this.scriptPage() : page === 'plan' ? this.planPage() : this.stepPage(page);
-    box.replaceChildren(head, bar, ...[].concat(body));
+    const free = plan.kind === 'free' ? this.freePanel() : null;
+    box.replaceChildren(head, ...(free ? [free] : []), bar, ...[].concat(body));
+    // The last page's done bar already has Go to project and Send to Video Editing, so the header's copies go: a second
+    // Send would make a second editing project (F216).
+    if (box.querySelector('.plan-done-bar #plan-editor, #auto-done')) head.querySelectorAll('.plan-head-go').forEach((b) => b.remove());
+    // The page comes in once when it opens or the step changes, never on a redraw from a pick or a poll (theme.css).
+    const drawn = `${plan.id}/${page}`;
+    if (drawn !== this.drawn) { box.classList.remove('enter'); void box.offsetWidth; box.classList.add('enter'); this.drawn = drawn; }
     box.dataset.page = page;
-    if (keep) {
+    box.classList.toggle('free-plan', plan.kind === 'free');
+    if (typing) {
       const b = this.root.querySelector('#plan-brief');
-      if (b) { b.value = keep.value; b.focus(); b.setSelectionRange(keep.start, keep.end); }
+      if (b) { b.value = typing.value; b.focus(); b.setSelectionRange(typing.start, typing.end); }
     }
     this.renderStatus();
   }
@@ -536,6 +669,7 @@ export class PlanTab {
   // Ask for changes is there once a page has something to change: the plan once it exists, a step once it is made.
   canChange(page) {
     if (page === 'script') return false;
+    if (this.view.plan.kind === 'free' && this.freeAd?.driver === 'studio') return false;
     if (page === 'plan') return Boolean(this.view.plan.plan);
     return this.isDone(page);
   }
@@ -544,6 +678,10 @@ export class PlanTab {
 
   scriptPage() {
     const { plan } = this.view;
+    if (plan.kind === 'organic') return this.organicPage();
+    // A plan from a script (and the free ad) reads top to bottom as one flow (2026-12-05, the owner: "the beginning
+    // step is a jumbled mess"); a swipe keeps its two cards below.
+    if (plan.kind !== 'swipe') return this.flowPage();
     const locked = Boolean(plan.plan_at);
     // A swipe's page 1 (PRD swipe-engine-remake §9 item 10): the winning ad first and required, the brand required, and
     // the script and the type optional, because their AI agent rewrites the winner's script and finds its style.
@@ -585,12 +723,16 @@ export class PlanTab {
       drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) this.uploadScript(f); });
       left.append(drop);
     }
+    // Pronunciations (D-170): the link to the list, and the listed words the script says, underlined: the pasted text
+    // as it is typed, or the saved script's words the server matched (plan.pronounce_words).
+    const pasted = left.querySelector('#plan-paste');
+    left.append(pronounceBar({ getText: () => pasted?.value || '', boxes: pasted ? [pasted] : [], found: pasted ? null : plan.pronounce_words || [] }).el);
     // The reference ad sits right under the script, above Describe your ad (the owner, 2026-11-12).
     if (!swipe) left.append(...this.referencePicker(locked));
     // A swipe's angle and who it talks to, both optional (the owner, 2026-11-15); the swipe scriptwriter reads them.
     if (swipe) {
       for (const [key, title, hint, max] of [
-        ['angle', 'The angle', 'Why this buyer wants it, for example: a mother who feels guilty her son left the faith. Leave it empty and your AI agent picks one from your brand.', PLAN_LIMITS.angleChars],
+        ['angle', 'Why they would buy', 'The reason this buyer wants it, in their words. For example: a busy mom who wants her mornings back. Leave it empty and your AI agent picks one from your brand.', PLAN_LIMITS.angleChars],
         ['avatar', 'Who the ad talks to', 'For example: mothers in their fifties. Leave it empty and your AI agent picks from your brand.', PLAN_LIMITS.avatarChars],
       ]) {
         const h = el('div', 'edit-head plan-sub'); h.append(el('strong', '', title), el('span', 'muted', '(optional)'));
@@ -613,20 +755,8 @@ export class PlanTab {
     if (swipe && !imageAd && plan.brand) right.append(this.brollQuestion(locked));
     const h3 = el('div', 'edit-head'); h3.append(el('strong', '', 'What kind of ad is it?'));
     if (swipe) h3.append(el('span', 'muted', '(optional)'));
-    const grid = el('div', 'style-grid three');
-    grid.id = 'plan-styles'; grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', 'Ad type');
     const type = adTypeOf(plan.ad_type);
-    for (const st of EDIT_STYLES) {
-      const card = btn('style-card', null, () => {
-        if (locked) return;
-        for (const c of grid.children) c.setAttribute('aria-checked', String(c === card && st.id !== type));
-        this.pickType(st.id === type ? null : st.id);
-      });
-      card.setAttribute('role', 'radio'); card.setAttribute('aria-checked', String(st.id === type)); card.dataset.style = st.id;
-      card.append(el('strong', '', st.title), el('span', '', st.line));
-      card.disabled = locked;
-      grid.append(card);
-    }
+    const grid = this.typeGrid(locked, type);
     if (imageAd) {
       // An image ad has no video type: it is remade as image ads, one per hook.
       const q = el('div', 'plan-q plan-q-wide'); q.id = 'swipe-image-ad';
@@ -637,27 +767,17 @@ export class PlanTab {
       if (swipe && !type) { const l = el('p', 'edit-hint plan-hint', 'Leave it empty and your AI agent finds it in the winning ad, then checks it with you in your AI chat.'); l.id = 'swipe-type-hint'; right.append(l); }
     }
     if (TALKING_TYPES.includes(type)) {
-      right.append(this.question('What should we make?', 'make', [['talking', 'Just the person talking'], ['talking_broll', 'The person talking plus B-roll']], plan.make, locked));
+      right.append(this.question('What should we make?', 'make', [['talking', 'Just the person talking'], ['talking_broll', 'The person talking plus B-roll']], plan.make, locked, BROLL_TIP));
       right.append(this.question('Where are they?', 'places', [['one', 'One place'], ['many', 'Different places']], plan.places, locked, 'Say where in your description.'));
     } else if (type === 'animation') {
       right.append(this.question('Who speaks?', 'speech', [['characters', 'The characters talk'], ['voiceover', 'A narrator reads over it'], ['song', 'A song']], plan.speech, locked));
     }
 
     const inline = el('div', 'plan-inline');
-    // How many hooks
-    const hooks = el('div', 'plan-q');
-    const hh = el('div', 'edit-head'); hh.append(el('strong', '', swipe ? 'How many hook variations?' : 'How many hooks?'));
-    if (swipe) hh.append(el('span', 'muted', 'Required'));
-    const stepper = el('div', 'stepper plan-stepper');
-    stepper.title = 'How many hooks (1 to 10)';
-    const minus = btn('', '−', () => this.patch({ hooks: Math.max(1, (plan.hooks || 1) - 1) }));
-    const plus = btn('', '+', () => this.patch({ hooks: Math.min(10, (plan.hooks || 1) + 1) }));
-    minus.setAttribute('aria-label', 'Fewer hooks'); plus.setAttribute('aria-label', 'More hooks');
-    minus.disabled = locked || (plan.hooks || 1) <= 1; plus.disabled = locked || (plan.hooks || 1) >= 10;
-    const count = el('span', '', String(plan.hooks || 1)); count.id = 'plan-hooks';
-    stepper.append(minus, count, plus);
-    hooks.append(hh, stepper, el('span', 'line', swipe ? 'Each hook is its own opening, and each one becomes its own finished ad.' : 'Each hook is its own opening that leads into the same ad.'));
-    inline.append(hooks, this.productPicker(locked), this.characterPicker(locked), this.projectPicker());
+    const hooks = this.hooksPicker(locked, swipe);
+    // The ad's shape and length (2026-12-02): not for an image ad (it keeps the winner's shape) or the free ad (fixed).
+    const shape = imageAd || plan.kind === 'free' ? [] : [this.ratioPicker(locked), this.lengthPicker(locked)];
+    inline.append(hooks, ...shape, this.languagePicker(locked), this.productPicker(locked), this.characterPicker(locked), this.projectPicker());
     right.append(inline);
 
     const goRow = el('div', 'edit-go');
@@ -667,7 +787,7 @@ export class PlanTab {
     } else {
       const go = btn('pill-btn primary', swipe ? 'Swipe it' : 'Plan my ad', () => this.planMyAd());
       go.id = 'plan-go';
-      goRow.append(go, el('span', 'muted', swipe ? 'Free. Your AI agent studies the winning ad and plans your remake. It asks you anything else in your AI chat.' : 'Free. Your AI agent reads your script and plans every scene.'));
+      goRow.append(go, el('span', 'muted', swipe ? (billingMode() === 'in_house' ? 'Free to plan. Your AI agent studies the winning ad and plans your remake. Making the ads costs Rendr Dollars, and you see the total before anything is charged.' : 'Free to plan. Your AI agent studies the winning ad and plans your remake. Making the ads uses your balance, and you see the total before anything is charged.') : 'Free. Your AI agent reads your script and plans every scene.'));
       const missing = el('p', 'edit-hint plan-missing'); missing.id = 'plan-missing';
       right.append(goRow, missing, this.conn(), this.statusBox());
     }
@@ -676,8 +796,618 @@ export class PlanTab {
     return wrap;
   }
 
+  // Page 1 of a plan as one calm flow (2026-12-05): the script, in a big editor; then the few choices that change the
+  // ad (brand, ad type and its questions, hooks, length, shape, the idea); the extras behind More options; and one
+  // bar at the bottom with Plan my ad, which stays in view. Every id, route and rule is the two-card page's.
+  flowPage() {
+    const { plan } = this.view;
+    const locked = Boolean(plan.plan_at);
+    const wrap = el('div', 'plan-flow');
+    // Section heads carry no numbers: the step bar above already numbers the steps.
+    const head = (title, meta = '') => {
+      const h = el('div', 'plan-sec-head');
+      h.append(el('h3', '', title));
+      if (meta) h.append(el('span', 'muted', meta));
+      return h;
+    };
+
+    // The script: dropped, uploaded or pasted, with room to read and write it.
+    const one = el('section', 'plan-sec plan-script plan-editor-sec');
+    one.id = 'plan-script';
+    one.append(head('Your script', 'PDF, TXT or MD'));
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.pdf,.txt,.md,application/pdf,text/plain,text/markdown', hidden: true });
+    input.id = 'plan-script-file';
+    input.addEventListener('change', () => { const f = input.files[0]; input.value = ''; if (f) this.uploadScript(f); });
+    one.append(input);
+    const onDrop = (box) => {
+      if (locked) return;
+      box.addEventListener('dragover', (e) => { e.preventDefault(); box.classList.add('over'); });
+      box.addEventListener('dragleave', () => box.classList.remove('over'));
+      box.addEventListener('drop', (e) => { e.preventDefault(); box.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) this.uploadScript(f); });
+    };
+    const scriptGone = this.hiddenScript === this.planId; // Remove script, while its Undo is still on screen
+    if ((plan.has_script || plan.script_pending || plan.script_requested_at) && !this.pasting && !scriptGone) {
+      const file = el('div', 'plan-file');
+      const ext = plan.script_name ? plan.script_name.split('.').pop().toUpperCase() : 'TXT';
+      const info = el('div');
+      info.append(keep(el('strong', '', plan.script_name || 'Pasted script')), Object.assign(el('span', '', ''), { id: 'plan-script-state' }));
+      file.append(el('div', 'ic', plan.script_name ? ext.slice(0, 4) : '¶'), info, el('span', 'spacer'));
+      if (!locked) {
+        const rm = btn('link-btn plan-script-remove', 'Remove script', () => this.removeScript());
+        rm.id = 'plan-script-remove';
+        file.append(btn('link-btn', 'Replace', () => input.click()), rm);
+      }
+      onDrop(file);
+      one.append(file);
+      this.scriptState();
+    } else if (this.pasting) {
+      const area = el('textarea', 'field area plan-paper');
+      area.id = 'plan-paste'; area.rows = 12; area.placeholder = 'Paste your script here';
+      // What is in the box lives on the tab, so a redraw (a brand or type picked, a poll) never empties it, and the
+      // script writer can put a script in it and take the last one back (T-330).
+      area.value = this.pasteDraft || '';
+      area.addEventListener('input', () => { this.pasteDraft = area.value; });
+      const row = el('div', 'edit-actions');
+      row.append(btn('pill-btn ghost', 'Use this script', () => this.pasteScript(area.value)), btn('link-btn', 'Cancel', () => { this.pasting = false; this.pasteDraft = ''; this.render(); }));
+      one.append(area, row);
+    } else {
+      const drop = el('div', 'clean-drop plan-drop');
+      drop.id = 'plan-script-drop';
+      const paste = btn('plan-paste-start', 'Paste text instead', () => { this.pasting = true; this.render(); this.root.querySelector('#plan-paste')?.focus(); });
+      drop.append(el('p', 'plan-drop-big', 'Drop your script here'), btn('pill-btn ghost', 'Upload script', () => input.click()), paste);
+      onDrop(drop);
+      one.append(drop);
+    }
+    const pasted = one.querySelector('#plan-paste');
+    one.append(pronounceBar({ getText: () => pasted?.value || '', boxes: pasted ? [pasted] : [], found: pasted ? null : plan.pronounce_words || [] }).el);
+    // Write my script for me (T-330): a plan from a script only (the free ad's script is written for it, a swipe's by
+    // their AI agent), until the plan is made.
+    if (!locked && plan.kind === 'plan') one.append(this.writerBox());
+    wrap.append(one);
+
+    // The choices that change the ad.
+    const two = el('section', 'plan-sec plan-setup');
+    two.id = 'plan-setup';
+    two.append(head('Your ad'));
+    two.append(this.brandPicker(locked));
+    // The product photo sits with the choices, clearly optional (the owner, 2026-12-05: out of More options).
+    two.append(this.productPicker(locked));
+    const type = adTypeOf(plan.ad_type);
+    const h3 = el('div', 'edit-head'); h3.append(el('strong', '', 'What kind of ad is it?'));
+    two.append(h3, this.typeGrid(locked, type));
+    if (TALKING_TYPES.includes(type)) {
+      two.append(this.question('What should we make?', 'make', [['talking', 'Just the person talking'], ['talking_broll', 'The person talking plus B-roll']], plan.make, locked, BROLL_TIP));
+      two.append(this.question('Where are they?', 'places', [['one', 'One place'], ['many', 'Different places']], plan.places, locked, 'Say where in your description.'));
+    } else if (type === 'animation') {
+      two.append(this.question('Who speaks?', 'speech', [['characters', 'The characters talk'], ['voiceover', 'A narrator reads over it'], ['song', 'A song']], plan.speech, locked));
+    }
+    const inline = el('div', 'plan-inline');
+    inline.append(this.hooksPicker(locked), ...(plan.kind === 'free' ? [] : [this.lengthPicker(locked), this.ratioPicker(locked)]));
+    two.append(inline);
+    const hb = el('div', 'edit-head plan-sub'); hb.append(el('strong', '', 'Describe your ad'), el('span', 'muted', '(optional)'));
+    const brief = el('textarea', 'field area');
+    brief.id = 'plan-brief'; brief.rows = 3; brief.maxLength = PLAN_LIMITS.briefChars; brief.value = plan.brief || ''; brief.disabled = locked;
+    brief.placeholder = 'For example: she talks to the camera while walking on a treadmill.';
+    brief.addEventListener('input', () => this.goState());
+    brief.addEventListener('change', () => this.saveBrief());
+    const bq = el('div', 'plan-q plan-q-wide'); bq.append(hb, brief);
+    two.append(bq);
+    wrap.append(two);
+
+    // More options: what most ads leave as it is. Open while something in it is set, or once opened on this plan.
+    const more = el('details', 'plan-more');
+    more.id = 'plan-more';
+    const set = Boolean(plan.reference_ad || plan.character_ids?.length || plan.project_adopted_at || (plan.language && plan.language !== 'en'));
+    more.open = this.moreOpen ?? set;
+    more.addEventListener('toggle', () => { this.moreOpen = more.open; });
+    const sum = el('summary');
+    sum.append(el('strong', '', 'More options'), el('span', 'muted', 'Reference ad, saved characters, language and project'));
+    const body = el('div', 'plan-more-body');
+    body.append(...this.referencePicker(locked).map((n) => n), this.characterPicker(locked), this.languagePicker(locked), this.projectPicker());
+    more.append(sum, body);
+    wrap.append(more);
+
+    // The one action, in a bar that stays at the bottom of the screen while the page scrolls.
+    const bar = el('div', 'plan-action');
+    const goRow = el('div', 'edit-go');
+    if (locked) {
+      goRow.append(btn('pill-btn primary', `Next: ${stepLabel('plan', adKeyOf(plan))}`, () => this.go('plan')), el('span', 'muted', 'Your plan is already made. Ask for changes on the plan instead.'));
+      bar.append(goRow);
+    } else {
+      const go = btn('pill-btn primary', 'Plan my ad', () => this.planMyAd());
+      go.id = 'plan-go';
+      goRow.append(go, el('span', 'muted', 'Free. Your AI agent reads your script and plans every scene.'));
+      const missing = el('p', 'edit-hint plan-missing'); missing.id = 'plan-missing';
+      bar.append(goRow, missing);
+    }
+    wrap.append(bar);
+    this.scrollCue(bar, more);
+    // Under the bar, not in it: whether their AI is connected, and the request's waiting box.
+    if (!locked) { const after = el('div', 'plan-after'); after.append(this.conn(), this.statusBox()); wrap.append(after); }
+    queueMicrotask(() => this.goState());
+    return wrap;
+  }
+
+  // A quiet "Scroll for more" with a small chevron, the top row of the Plan my ad bar (the owner, 2026-12-05: members
+  // didn't know the page goes on). Inside the bar it covers no card or form text, and a tap scrolls to More options
+  // (2026-12-07 review: floating over the cards, a tap passed through and picked the card under it). It shows while More
+  // options is still below the bar and is gone for good once it has been seen above it (CUE_BAR_ROOM, the bar's height
+  // and its gap from the bottom). Without a browser that can tell what is in view, it never shows. The chevron's bob
+  // stops with reduced motion (theme.css, "Plan tab: one calm flow").
+  scrollCue(bar, target) {
+    if (typeof IntersectionObserver !== 'function' || !target || this.cueSeen === this.planId) return;
+    const cue = btn('plan-cue', null, () => {
+      const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView?.({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+    });
+    cue.setAttribute('aria-hidden', 'true'); cue.tabIndex = -1;
+    cue.hidden = true;
+    cue.append(el('span', '', 'Scroll for more'), Object.assign(el('i', 'plan-cue-chev'), { innerHTML: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M3 5.5l4 4 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' }));
+    bar.prepend(cue);
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        const seen = e.isIntersecting || e.boundingClientRect.top < 0;
+        if (seen) { this.cueSeen = this.planId; io.disconnect(); }
+        cue.hidden = seen;
+      }
+    }, { threshold: 0, rootMargin: ['0px', '0px', `-${CUE_BAR_ROOM}px`, '0px'].join(' ') }); // joined, so it reads as no text to translate
+    io.observe(target);
+  }
+
+  // ---- Write my script for me (T-330, D-330, D-331) ----
+  // The owner, 2026-12-05: "There should be a 'Write my script for me' in the plan tab as well". A box under the script
+  // box, for Pro and Scale members (a Starter sees one line and the upgrade offer). Its fields run top to bottom: Which
+  // brand, Ad style, Length, Hooks, then one optional line. Brand, style and hooks are the page's own fields (Your ad
+  // below), so picking one here sets the other. With no brand the member says what the product does instead. The script
+  // lands in the box to edit; Write another asks for a new one, and Back to the last one swaps the box with what was in
+  // it before, their own edits included, so nothing is lost (F69). Free, at most SCRIPTS_PER_DAY a day.
+  writerState() {
+    if (!this.writer || this.writer.planId !== this.planId) {
+      const t = Number(this.view?.plan?.target_seconds) || 0;
+      const seconds = t ? WRITE_SECONDS.reduce((a, b) => (Math.abs(b - t) < Math.abs(a - t) ? b : a)) : SCRIPT_SECONDS_DEFAULT;
+      this.writer = { planId: this.planId, open: false, seconds, custom: false, customText: '', note: '', description: '', busy: false, startedAt: 0, run: 0, wrote: false, last: null, msg: '', retry: false, info: null, infoKey: null, left: null };
+    }
+    return this.writer;
+  }
+
+  // A Starter does not get the writer (D-331); the page knows the plan from /api/me.
+  writerLocked() { return this.account?.plan === 'starter'; }
+
+  // The length asked for, in seconds, or null while Custom holds something the Worker would refuse.
+  writerSeconds() {
+    const w = this.writerState();
+    return w.custom ? scriptSeconds(w.customText) : w.seconds;
+  }
+
+  // What is missing before Write it can be pressed, said in the button's own words, or '' when nothing is.
+  writerMissing() {
+    const w = this.writerState();
+    const { plan } = this.view;
+    if (!plan.brand && !describedEnough(w.description)) return WRITE_NEED_BRAND;
+    if (plan.brand && !w.info?.brand) return 'Reading your brand…';
+    if (this.writerSeconds() == null) return WRITE_NEED_LENGTH;
+    if (w.left === 0) return 'Come back tomorrow';
+    return '';
+  }
+
+  writerBox() {
+    const w = this.writerState();
+    const { plan } = this.view;
+    const box = el('div', 'plan-writer');
+    box.id = 'plan-writer';
+    if (!w.open) {
+      const open = btn('pill-btn ghost', 'Write my script for me', () => this.openWriter());
+      open.id = 'plan-script-write';
+      box.append(open, el('span', 'muted', this.writerLocked() ? 'Comes with Pro.' : 'No script yet? Rendr writes one from your brand, for free.'));
+      return box;
+    }
+    box.classList.add('open');
+    const head = el('div', 'plan-writer-head');
+    head.append(el('h4', '', 'Write my script for me'), el('span', 'spacer'), btn('link-btn', 'Close', () => { w.open = false; w.msg = ''; this.drawWriter(); }));
+    box.append(head);
+    // A Starter reads one line and gets the upgrade offer (the same one the rest of the app shows).
+    if (this.writerLocked()) {
+      const up = el('div', 'plan-writer-pro');
+      up.id = 'plan-script-pro';
+      up.append(el('p', 'line', 'The script writer comes with Pro.'), btn('pill-btn primary', 'See Pro', () => this.offer?.()));
+      box.append(up);
+      return box;
+    }
+    // The brand's facts come from the Worker, read again when the brand or the type changes.
+    const key = `${plan.brand?.id || ''}|${plan.ad_type || ''}`;
+    // A style or hooks pick reads the facts again, but the same brand's facts stay on screen meanwhile.
+    if (w.infoKey !== key) { const sameBrand = w.infoKey && w.infoKey.split('|')[0] === key.split('|')[0]; w.infoKey = key; if (!sameBrand) w.info = null; this.loadWriterInfo(key); }
+
+    // 1. Which brand? The page's own brand field, so picking here sets it there.
+    const brandField = this.writerField('Which brand?');
+    brandField.id = 'plan-script-brand-field';
+    const brands = this.brands || (plan.brand ? [plan.brand] : []);
+    const pick = el('div', 'plan-brand-pick');
+    if (brands.length) {
+      const sel = document.createElement('select');
+      sel.className = 'field'; sel.id = 'plan-script-brand-pick'; sel.setAttribute('aria-label', 'Which brand?');
+      const mine = plan.brand?.id || '';
+      const option = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; o.selected = value === mine; return o; };
+      sel.append(option('', 'No brand'), ...brands.map((b) => option(b.id, b.name)));
+      if (mine && !brands.some((b) => b.id === mine)) sel.append(option(mine, plan.brand.name));
+      sel.value = mine;
+      sel.addEventListener('change', () => this.pickPatch({ brand_id: sel.value || null }, { brand: sel.value ? { id: sel.value, name: sel.options[sel.selectedIndex].textContent } : null }));
+      pick.append(sel);
+    } else pick.append(el('span', 'line', "You don't have a brand yet. Say what your product does below, or add a brand."), btn('link-btn', 'Add brand', () => document.dispatchEvent(new CustomEvent('cs:go', { detail: { hash: `#brands/new/for/${this.planId}` } }))));
+    brandField.append(pick);
+    const product = el('div', 'plan-writer-brand');
+    product.id = 'plan-script-brand';
+    const b = w.info?.brand || null;
+    if (plan.brand && !b) product.append(el('span', 'line', 'Reading your brand…'));
+    else if (plan.brand) {
+      if (b.photo_url) { const th = el('div', 'plan-thumb'); th.append(Object.assign(document.createElement('img'), { src: b.photo_url, alt: '' })); product.append(th); }
+      const facts = el('div', 'plan-writer-facts');
+      facts.append(keep(el('strong', '', b.name)));
+      if (b.about) facts.append(keep(el('span', 'line', b.about)));
+      if (b.link) facts.append(keep(el('span', 'line plan-writer-link', b.link)));
+      product.append(facts);
+    }
+    if (product.children.length) brandField.append(product);
+    box.append(brandField);
+    // No brand: the member says what the product does, like Realistic UGC's one line.
+    if (!plan.brand) {
+      const about = this.writerField('What does your product do?');
+      about.id = 'plan-script-about-field';
+      const text = Object.assign(document.createElement('textarea'), { className: 'field area', rows: 3, maxLength: SCRIPT_DESCRIPTION_CHARS, value: w.description });
+      text.id = 'plan-script-description';
+      text.placeholder = 'What it does in a few words (for example: a soft belt that keeps you on your side all night)';
+      text.addEventListener('input', () => { w.description = text.value; this.writerGoState(); });
+      about.append(text);
+      box.append(about);
+    }
+
+    // 2. Ad style: the page's own ad type, so picking here sets it there. Nothing picked is a plain UGC talking script.
+    const style = this.writerField('Ad style');
+    const ss = document.createElement('select');
+    ss.className = 'field'; ss.id = 'plan-script-style'; ss.setAttribute('aria-label', 'Ad style');
+    const mineType = adTypeOf(plan.ad_type) || '';
+    const so = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; o.selected = value === mineType; return o; };
+    ss.append(so('', 'A plain UGC talking script'), ...EDIT_STYLES.map((s) => so(s.id, s.title)));
+    ss.value = mineType;
+    ss.addEventListener('change', () => this.pickType(ss.value || null));
+    style.append(ss);
+    box.append(style);
+
+    // 3. Length: 15, 30 or 60 seconds, or Custom with a number.
+    const len = this.writerField('Length');
+    const seg = el('div', 'segmented');
+    seg.id = 'plan-script-seconds';
+    seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Script length');
+    const choose = (s) => { w.custom = s === 'custom'; if (!w.custom) w.seconds = s; this.drawWriter(); };
+    const chip = (value, label) => {
+      const on = value === 'custom' ? w.custom : !w.custom && value === w.seconds;
+      const o = btn(on ? 'on' : '', label, () => choose(value));
+      o.setAttribute('role', 'radio'); o.setAttribute('aria-checked', String(on)); o.dataset.value = String(value);
+      return o;
+    };
+    seg.append(...WRITE_SECONDS.map((s) => chip(s, `${s} seconds`)), chip('custom', 'Custom'));
+    len.append(seg);
+    if (w.custom) {
+      const row = el('div', 'plan-writer-custom');
+      const num = Object.assign(document.createElement('input'), { type: 'number', className: 'field', min: SCRIPT_SECONDS_MIN, max: SCRIPT_SECONDS_MAX, step: 1, value: w.customText });
+      num.id = 'plan-script-custom'; num.setAttribute('aria-label', 'Seconds');
+      num.placeholder = '45';
+      num.addEventListener('input', () => { w.customText = num.value; this.writerGoState(); });
+      row.append(num, el('span', 'line', 'seconds, from 5 to 180'));
+      len.append(row);
+    }
+    box.append(len);
+
+    // 4. Hooks: the page's own count (1 to 10), so changing it here changes it there.
+    const hooks = this.writerField('How many hooks?');
+    const stepper = el('div', 'stepper plan-stepper');
+    stepper.title = 'How many hooks (1 to 10)';
+    const n = plan.hooks || 1;
+    const minus = btn('', '−', () => this.pickPatch({ hooks: Math.max(1, (this.view.plan.hooks || 1) - 1) }));
+    const plus = btn('', '+', () => this.pickPatch({ hooks: Math.min(10, (this.view.plan.hooks || 1) + 1) }));
+    minus.setAttribute('aria-label', 'Fewer hooks'); plus.setAttribute('aria-label', 'More hooks');
+    minus.disabled = n <= 1; plus.disabled = n >= 10;
+    const count = el('span', '', String(n)); count.id = 'plan-script-hooks';
+    stepper.append(minus, count, plus);
+    hooks.append(stepper, el('span', 'line', 'Each hook is its own opening that leads into the same ad.'));
+    box.append(hooks);
+
+    // 5. The one optional line.
+    const nh = el('div', 'plan-writer-field');
+    const nl = el('div', 'edit-head'); nl.append(el('strong', '', 'Anything to say or avoid?'), el('span', 'muted', '(optional)'));
+    const note = Object.assign(document.createElement('input'), { type: 'text', className: 'field', maxLength: WRITE_NOTE_CHARS, value: w.note });
+    note.id = 'plan-script-note';
+    note.placeholder = 'For example: mention free shipping, and never say cheap.';
+    note.addEventListener('input', () => { w.note = note.value; });
+    nh.append(nl, note);
+    box.append(nh);
+
+    // The button: filled when it can be pressed, and says what is missing when it cannot.
+    const row = el('div', 'edit-actions');
+    const go = btn('pill-btn', '', () => this.writeScript());
+    go.id = 'plan-script-go';
+    row.append(go);
+    if (w.last && w.last.trim()) {
+      const back = btn('link-btn', 'Back to the last one', () => this.backToLastScript());
+      back.id = 'plan-script-back';
+      back.disabled = w.busy;
+      row.append(back);
+    }
+    box.append(row);
+    // While it writes: a bar that fills, and what to expect.
+    if (w.busy) {
+      const wait = el('div', 'plan-writer-wait');
+      wait.id = 'plan-script-wait';
+      const bar = waitBar({ ms: WRITE_BAR_MS, label: 'Writing your script', startedAt: w.startedAt });
+      bar.el.id = 'plan-script-bar';
+      w.bar = bar;
+      wait.append(bar.el, el('p', 'line', 'Writing your script, this takes about 30 seconds'));
+      box.append(wait);
+    }
+    const msg = el('p', 'edit-hint plan-hint');
+    msg.id = 'plan-script-msg';
+    msg.setAttribute('role', 'status');
+    if (w.msg) {
+      msg.textContent = w.msg; msg.classList.add('bad');
+    } else if (w.left === 0) msg.textContent = WRITE_LIMIT_LINE;
+    else if (w.wrote) msg.textContent = 'Edit it as you like, then press Use this script.';
+    else msg.textContent = 'Free. You get one script at a time, and you can edit every word.';
+    box.append(msg);
+    if (w.msg && w.retry) { const again = btn('pill-btn ghost', 'Try again', () => this.writeScript()); again.id = 'plan-script-retry'; box.append(again); }
+    this.writerGoState(box);
+    return box;
+  }
+
+  // One field of the box: a label, then its control.
+  writerField(title, hint = '') {
+    const f = el('div', 'plan-writer-field');
+    const h = el('div', 'edit-head'); h.append(el('strong', '', title));
+    if (hint) h.append(el('span', 'muted', hint));
+    f.append(h);
+    return f;
+  }
+
+  // The button's words and look from what is missing: a filled primary when it can be pressed, else a plain one that
+  // says what to do first (like Next on the other pages).
+  writerGoState(root = this.root) {
+    const go = root.querySelector('#plan-script-go');
+    if (!go || !this.view) return;
+    const w = this.writerState();
+    const miss = this.writerMissing();
+    go.disabled = w.busy || Boolean(miss);
+    go.textContent = w.busy ? 'Writing…' : miss || (w.wrote ? 'Write another' : 'Write it');
+    go.classList.toggle('primary', !w.busy && !miss);
+    go.classList.toggle('ghost', w.busy || Boolean(miss));
+    go.setAttribute('aria-busy', String(w.busy));
+    if (miss && !w.busy) go.title = miss; else go.removeAttribute('title');
+  }
+
+  openWriter() {
+    const w = this.writerState();
+    w.open = true;
+    this.drawWriter();
+    // A Starter also gets the offer, at once (the same one Video Editing shows).
+    if (this.writerLocked()) this.offer?.();
+  }
+
+  // The writer drawn again in place, so the script box and its focus are left alone.
+  drawWriter() {
+    const old = this.root.querySelector('#plan-writer');
+    if (old) { this.writer?.bar?.stop(); old.replaceWith(this.writerBox()); }
+  }
+
+  async loadWriterInfo(key) {
+    const w = this.writer;
+    const id = this.planId;
+    try {
+      const info = await api('GET', `/api/plans/${id}/write-script`);
+      if (this.writer !== w || w.infoKey !== key) return;
+      w.info = info; w.left = info.left;
+    } catch (e) {
+      if (this.writer !== w || w.infoKey !== key) return;
+      w.info = { brand: null }; w.msg = e.message;
+    }
+    this.drawWriter();
+  }
+
+  // What is in the script box now, the member's own edits included.
+  boxText() {
+    const area = this.pasting ? this.root.querySelector('#plan-paste') : null;
+    return area ? area.value : this.pasteDraft || '';
+  }
+
+  // One script into the box. The box keeps what it had until the new script is back; a failure leaves it as it was.
+  // However it ends (an answer, a refusal, no answer in WRITE_TIMEOUT_MS, a page that fails to draw) the box stops
+  // saying Writing… and says what happened, with Try again when trying again can help (the owner, 2026-12-07: More
+  // hooks, then Write another, stayed on Writing for ever).
+  async writeScript() {
+    const w = this.writerState();
+    if (w.busy || this.writerMissing()) return;
+    const id = this.planId;
+    const run = w.run += 1;
+    w.busy = true; w.msg = ''; w.retry = false; w.startedAt = Date.now();
+    this.drawWriter();
+    let r = null; let timer;
+    try {
+      const body = { seconds: this.writerSeconds(), note: w.note, previous: w.wrote ? this.boxText() : '' };
+      if (!this.view.plan.brand) body.description = w.description;
+      const late = new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error(WRITE_TIMEOUT_LINE), { code: 'client_timeout' })), WRITE_TIMEOUT_MS); });
+      r = await Promise.race([api('POST', `/api/plans/${id}/write-script`, body), late]);
+    } catch (e) {
+      if (e.code === 'script_limit') w.left = 0;
+      else {
+        w.msg = e.message || WRITE_FAILED_LINE;
+        w.retry = !['pro_only', 'locked', 'brand_needed', 'describe_needed', 'bad_seconds'].includes(e.code);
+        if (e.code === 'pro_only') { w.open = true; this.offer?.(); }
+      }
+    } finally { clearTimeout(timer); }
+    // A newer write (after this one timed out) or another plan owns the box now: this answer is not theirs.
+    if (w.run !== run || this.writer !== w) return;
+    w.busy = false;
+    w.bar?.finish();
+    try {
+      if (!r) { this.drawWriter(); return; }
+      w.last = this.boxText();
+      w.wrote = true;
+      w.left = r.left;
+      this.pasteDraft = r.script;
+      this.pasting = true;
+      this.render();
+      this.showScript();
+    } catch (e) {
+      w.msg = WRITE_FAILED_LINE; w.retry = true;
+      this.drawWriter();
+    }
+  }
+
+  // The finished script in view at the top of the screen, and the keyboard there too (the owner, 2026-12-07).
+  showScript() {
+    const area = this.root.querySelector('#plan-paste');
+    if (!area) return;
+    const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    area.scrollIntoView?.({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+    area.focus({ preventScroll: true });
+  }
+
+  // Back to the last one: the box and the script before it swap places, so a second click brings the new one back.
+  backToLastScript() {
+    const w = this.writerState();
+    if (w.last == null) return;
+    const now = this.boxText();
+    this.pasteDraft = w.last;
+    w.last = now;
+    this.pasting = true;
+    this.render();
+  }
+
+  // Remove script (the owner, 2026-12-07: after a script is in, there was only Replace). The page drops the script at
+  // once and the Worker is asked only when Undo is gone, like a deleted character, so Undo needs no route.
+  removeScript() {
+    const id = this.planId;
+    this.hiddenScript = id;
+    this.render();
+    let undone = false;
+    let timer;
+    const run = async () => {
+      if (undone) return;
+      try { this.apply(await api('DELETE', `/api/plans/${id}/script`), true); } catch (e) { toast(e.message, null, null, { error: true }); }
+      if (this.hiddenScript === id) this.hiddenScript = null;
+      if (this.view && this.planId === id) this.render();
+    };
+    toast('Script removed', 'Undo', () => {
+      undone = true; clearTimeout(timer);
+      this.hiddenScript = null;
+      this.render();
+    }, { onShow: () => { timer = setTimeout(run, 6500); } });
+  }
+
+  // The ad type cards (EDIT_STYLES), as posters once there are example clips (web/style-cards.js). Clicking the picked
+  // card clears it; Use this style picks it (never clears).
+  typeGrid(locked, type) {
+    const grid = el('div', 'style-grid three');
+    grid.id = 'plan-styles'; grid.setAttribute('role', 'radiogroup'); grid.setAttribute('aria-label', 'Ad type');
+    for (const st of EDIT_STYLES) {
+      const card = btn('style-card', null, () => {
+        if (locked) return;
+        for (const c of styleCards(grid)) c.setAttribute('aria-checked', String(c === card && st.id !== type));
+        this.pickType(st.id === type ? null : st.id);
+      });
+      card.setAttribute('role', 'radio'); card.setAttribute('aria-checked', String(st.id === type)); card.dataset.style = st.id;
+      card.append(el('strong', '', st.title), el('span', '', st.line));
+      card.disabled = locked;
+      grid.append(card);
+    }
+    enhanceStyleGrid(grid, { onUse: (id) => { if (locked || id === type) return; for (const c of styleCards(grid)) c.setAttribute('aria-checked', String(c.dataset.style === id)); this.pickType(id); } });
+    return grid;
+  }
+
+  // How many hooks, 1 to 10: each one its own opening into the same ad.
+  hooksPicker(locked, swipe = false) {
+    const { plan } = this.view;
+    const hooks = el('div', 'plan-q');
+    const hh = el('div', 'edit-head'); hh.append(el('strong', '', swipe ? 'How many hook variations?' : 'How many hooks?'));
+    const stepper = el('div', 'stepper plan-stepper');
+    stepper.title = 'How many hooks (1 to 10)';
+    const minus = btn('', '−', () => this.pickPatch({ hooks: Math.max(1, (this.view.plan.hooks || 1) - 1) }));
+    const plus = btn('', '+', () => this.pickPatch({ hooks: Math.min(10, (this.view.plan.hooks || 1) + 1) }));
+    minus.setAttribute('aria-label', 'Fewer hooks'); plus.setAttribute('aria-label', 'More hooks');
+    minus.disabled = locked || (plan.hooks || 1) <= 1; plus.disabled = locked || (plan.hooks || 1) >= 10;
+    const count = el('span', '', String(plan.hooks || 1)); count.id = 'plan-hooks';
+    stepper.append(minus, count, plus);
+    hooks.append(hh, stepper, el('span', 'line', swipe ? 'Each hook is its own opening, and each one becomes its own finished ad.' : 'Each hook is its own opening that leads into the same ad.'));
+    return hooks;
+  }
+
+  // The ad's language (2026-11-26): the script, every voice, song and on-screen word, and the captions come out in it.
+  // Each language is shown in its own name, and never translated by the site.
+  languagePicker(locked) {
+    const { plan } = this.view;
+    const q = el('div', 'plan-q');
+    const title = plan.kind === 'organic' ? 'Video language' : 'Ad language';
+    const h = el('div', 'edit-head'); h.append(el('strong', '', title));
+    const sel = document.createElement('select');
+    sel.className = 'field plan-language'; sel.id = 'plan-language'; sel.setAttribute('aria-label', title);
+    sel.setAttribute('translate', 'no');
+    for (const l of LANGS) {
+      const o = document.createElement('option');
+      o.value = l.code; o.textContent = l.name; o.selected = l.code === (plan.language || 'en');
+      sel.append(o);
+    }
+    sel.disabled = locked;
+    sel.addEventListener('change', () => this.patch({ language: sel.value }));
+    q.append(h, sel, el('span', 'line', 'The script, voices, songs, text on screen and captions are all made in this language.'));
+    return q;
+  }
+
+  // The finished ad's shape (2026-12-02): its frames and clips are made in it and the edit renders at it. 9:16 as before.
+  ratioPicker(locked) {
+    const { plan } = this.view;
+    const q = this.question(plan.kind === 'organic' ? 'Video shape' : 'Ad shape', 'ratio', AD_RATIOS.map((r) => [r, r]), plan.ratio || '9:16', locked, '9:16 for Reels and TikTok, 4:5 for the feed, 1:1 square, 16:9 for YouTube.', { live: true });
+    // Asked of every ad, like the hooks and the language, so it is not marked as one of the ad type's questions (data-q).
+    delete q.dataset.q;
+    q.querySelector('.segmented').setAttribute('translate', 'no');
+    return q;
+  }
+
+  // How long each finished ad should run (2026-12-02): Auto (the script decides, as before) or a length on a slider,
+  // 15 to 90 seconds for an ad and 8 to 20 for an organic video. The plan the AI saves is held to it.
+  lengthPicker(locked) {
+    const { plan } = this.view;
+    const range = secondsRange(plan);
+    const set = plan.target_seconds != null;
+    // Asked of every ad, so like the ratio it carries no data-q (that marks the ad type's own questions).
+    const q = el('div', 'plan-q');
+    const title = plan.kind === 'organic' ? 'Video length' : 'Ad length';
+    const h = el('div', 'edit-head'); h.append(el('strong', '', title));
+    const seg = el('div', 'segmented');
+    seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', title);
+    const start = Math.min(range.max, Math.max(range.min, plan.kind === 'organic' ? 15 : 30));
+    for (const [custom, label] of [[false, 'Auto'], [true, 'Pick a length']]) {
+      const b = btn(custom === set ? 'on' : '', label, () => { if (!locked && custom !== set) this.livePatch({ target_seconds: custom ? start : null }); });
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(custom === set)); b.disabled = locked;
+      seg.append(b);
+    }
+    q.append(h, seg);
+    if (set) {
+      const row = el('div', 'plan-slider');
+      const slider = Object.assign(document.createElement('input'), { type: 'range', min: range.min, max: range.max, step: range.step, value: plan.target_seconds });
+      slider.id = 'plan-seconds'; slider.disabled = locked; slider.setAttribute('aria-label', plan.kind === 'organic' ? 'Video length in seconds' : 'Ad length in seconds');
+      const out = el('span', 'plan-seconds-value', `${plan.target_seconds} seconds`);
+      slider.addEventListener('input', () => { out.textContent = `${slider.value} seconds`; });
+      slider.addEventListener('change', () => {
+        if (Number(slider.value) === this.view.plan.target_seconds) return;
+        this.liveSeq = (this.liveSeq || 0) + 1; // newer than a Pick a length still saving (livePatch): its answer is not drawn
+        this.quietPatch({ target_seconds: Number(slider.value) });
+      });
+      row.append(slider, out);
+      q.append(row, el('span', 'line', 'Your AI agent plans each finished ad to run about this long.'));
+    } else q.append(el('span', 'line', plan.kind === 'organic' ? 'Your AI agent picks the length.' : 'As long as your script runs.'));
+    return q;
+  }
+
   // One of the type's questions: plain choices with one line under it.
-  question(title, key, options, value, locked, line = '') {
+  // `live` shows the pick at once and saves it behind (livePatch), for a pick that changes nothing else on the page.
+  question(title, key, options, value, locked, line = '', { live = false } = {}) {
     const q = el('div', 'plan-q');
     q.dataset.q = key;
     const h = el('div', 'edit-head'); h.append(el('strong', '', title));
@@ -687,7 +1417,7 @@ export class PlanTab {
       const b = btn(v === value ? 'on' : '', label, () => {
         if (locked || v === value) return;
         for (const x of seg.children) x.classList.toggle('on', x === b);
-        this.patch({ [key]: v });
+        if (live) this.livePatch({ [key]: v }); else this.patch({ [key]: v });
       });
       b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(v === value)); b.dataset.value = v; b.disabled = locked;
       seg.append(b);
@@ -699,11 +1429,202 @@ export class PlanTab {
 
   // What brand the plan is for (optional; PRD swipe-engine-brands §9.8). The list loads once per plan, like the projects;
   // Add brand opens the Brands tab, which comes back here with the new brand picked.
+  // ---- The Organic tab (PRD create-studio-organic-tab §9.7) ----
+
+  // New organic video: an organic plan with the person's only brand already picked, opened at page 1.
+  async startOrganic() {
+    const b = this.$('organic-new');
+    b.disabled = true;
+    try {
+      const p = await api('POST', '/api/plans', { name: 'Organic video', kind: 'organic', site_language: localStorage.getItem('cs-lang') || 'en' });
+      const brands = this.chars || [];
+      if (brands.length === 1) await api('PATCH', `/api/plans/${p.id}`, { brand_id: brands[0].id }).catch(() => {});
+      await this.openPlan(p.id, 'script');
+    } catch (e) { toast(e.message, null, null, { error: true }); } finally { b.disabled = false; }
+  }
+
+  // Saves the organic answers (the whole object each time) without drawing the page again. One save at a time: sent
+  // together, three quick hook picks reached the database out of order and the last write was an older object
+  // (2026-12-02). Picks made while a save is on its way are sent together, as the latest answers, once it is back.
+  saveOrganic(change) {
+    const o = { hook_kinds: [], cta: null, cta_word: '', ...(this.view.plan.organic || {}), ...change };
+    this.holdOrganic(o);
+    this.goState();
+    if (this.organicSaving) { this.organicDirty = true; return this.organicSaving; }
+    const id = this.planId;
+    this.organicSaving = (async () => {
+      do {
+        this.organicDirty = false;
+        if (this.planId !== id || !this.organicLocal) break;
+        await this.quietPatch({ organic: this.organicLocal });
+      } while (this.organicDirty);
+      this.organicSaving = null;
+    })();
+    return this.organicSaving;
+  }
+
+  // What the person picked on an organic page 1, saved or not yet (a "Comment a word" waiting for its word): every
+  // view from the server gets it laid back over it (keepOrganicAnswers), so no reply takes a pick away.
+  holdOrganic(o) {
+    this.organicLocal = o;
+    this.view.plan.organic = o;
+  }
+
+  // An organic video's page 1: the brand (required), the hook kinds, how many hooks, how it ends, anything else.
+  organicPage() {
+    const { plan } = this.view;
+    const locked = Boolean(plan.plan_at);
+    const o = { hook_kinds: [], cta: null, cta_word: '', ...(plan.organic || {}) };
+    const hooksN = plan.hooks || 1;
+    const wrap = el('div', 'plan-two');
+
+    const left = el('div', 'plan-card plan-script');
+    left.id = 'organic-hooks';
+    const h1 = el('div', 'edit-head'); h1.append(el('strong', '', 'Pick your hook'), el('span', 'muted', `Up to ${Math.min(hooksN, ORGANIC_LIMITS.hookKinds)}, or let the AI pick`));
+    const grid = el('div', 'style-grid three');
+    grid.id = 'organic-kinds'; grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Hook kinds');
+    const auto = btn('style-card', null, () => {
+      if (locked) return;
+      for (const c of grid.children) c.setAttribute('aria-checked', String(c === auto));
+      this.saveOrganic({ hook_kinds: [] });
+    });
+    auto.setAttribute('role', 'checkbox'); auto.setAttribute('aria-checked', String(!o.hook_kinds.length)); auto.dataset.kind = 'auto';
+    auto.append(el('strong', '', 'Let the AI pick'), el('span', '', 'Your AI agent picks the hooks that fit your product best.'));
+    auto.disabled = locked;
+    grid.append(auto);
+    for (const k of HOOK_KINDS) {
+      const card = btn('style-card', null, () => {
+        if (locked) return;
+        const now = (this.view.plan.organic?.hook_kinds || []).slice();
+        const i = now.indexOf(k.id);
+        if (i >= 0) now.splice(i, 1);
+        else if (now.length >= Math.min(this.view.plan.hooks || 1, ORGANIC_LIMITS.hookKinds)) { toast(`Pick up to ${Math.min(this.view.plan.hooks || 1, ORGANIC_LIMITS.hookKinds)}, one per hook`); return; } else now.push(k.id);
+        card.setAttribute('aria-checked', String(now.includes(k.id)));
+        auto.setAttribute('aria-checked', String(!now.length));
+        this.saveOrganic({ hook_kinds: now });
+      });
+      card.setAttribute('role', 'checkbox'); card.setAttribute('aria-checked', String(o.hook_kinds.includes(k.id))); card.dataset.kind = k.id;
+      card.append(el('strong', '', k.title), el('span', '', k.line));
+      card.disabled = locked;
+      grid.append(card);
+    }
+    const h2 = el('div', 'edit-head plan-sub'); h2.append(el('strong', '', 'Anything else'), el('span', 'muted', '(optional)'));
+    const brief = el('textarea', 'field area');
+    brief.id = 'plan-brief'; brief.rows = 3; brief.maxLength = PLAN_LIMITS.briefChars; brief.value = plan.brief || ''; brief.disabled = locked;
+    brief.addEventListener('change', () => this.saveBrief());
+    // The brand is the one required question, so it comes first: on a phone the 13 hook cards no longer push it off screen (F50).
+    left.append(this.brandPicker(locked, true), ...(plan.brand ? [this.brandProduct(plan.brand)] : []), h1, grid, h2, brief, el('p', 'edit-hint plan-hint', 'For example: it is a Christmas gift, or show it in a car. Your AI agent asks you about anything else in your AI chat.'));
+
+    const right = el('div', 'plan-card');
+    const inline = el('div', 'plan-inline');
+    const hooks = el('div', 'plan-q');
+    const hh = el('div', 'edit-head'); hh.append(el('strong', '', 'How many hooks?'));
+    const stepper = el('div', 'stepper plan-stepper');
+    stepper.title = 'How many hooks (1 to 10)';
+    const minus = btn('', '−', () => {
+      const n = Math.max(1, hooksN - 1);
+      // The server keeps only as many picks as hooks. Do the same on screen now, and say which one came off (F54).
+      const kinds = this.view.plan.organic?.hook_kinds || [];
+      if (kinds.length > n) {
+        const gone = kinds.slice(n).map((id) => HOOK_KINDS.find((k) => k.id === id)?.title || id);
+        this.saveOrganic({ hook_kinds: kinds.slice(0, n) });
+        toast(`Took off ${gone.join(' and ')}. You asked for fewer hooks.`);
+      }
+      this.patch({ hooks: n });
+    });
+    const plus = btn('', '+', () => this.patch({ hooks: Math.min(10, hooksN + 1) }));
+    minus.setAttribute('aria-label', 'Fewer hooks'); plus.setAttribute('aria-label', 'More hooks');
+    minus.disabled = locked || hooksN <= 1; plus.disabled = locked || hooksN >= 10;
+    const count = el('span', '', String(hooksN)); count.id = 'plan-hooks';
+    stepper.append(minus, count, plus);
+    hooks.append(hh, stepper, el('span', 'line', 'Each hook becomes its own finished video.'));
+    inline.append(hooks, this.endingQuestion(locked, o), this.ratioPicker(locked), this.lengthPicker(locked), this.languagePicker(locked), this.projectPicker());
+    right.append(inline);
+
+    const goRow = el('div', 'edit-go');
+    if (locked) {
+      goRow.append(btn('pill-btn primary', `Next: ${stepLabel('plan', 'organic')}`, () => this.go('plan')), el('span', 'muted', 'Your plan is already made. Ask for changes on the plan instead.'));
+      right.append(goRow);
+    } else {
+      const go = btn('pill-btn primary', 'Make my video', () => this.planMyAd());
+      go.id = 'plan-go';
+      goRow.append(go, el('span', 'muted', billingMode() === 'in_house' ? 'Free to plan. Your AI agent writes the hooks, the shots and the captions, and suggests songs. Making the videos costs Rendr Dollars, and you see the total before anything is charged.' : 'Free to plan. Your AI agent writes the hooks, the shots and the captions, and suggests songs. Making the videos uses your balance, and you see the total before anything is charged.'));
+      const missing = el('p', 'edit-hint plan-missing'); missing.id = 'plan-missing';
+      right.append(goRow, missing, this.conn(), this.statusBox());
+    }
+    wrap.append(left, right);
+    queueMicrotask(() => this.goState());
+    return wrap;
+  }
+
+  // How the video ends: "Comment WORD if you want one", "Link in bio", no CTA, or the AI picks.
+  endingQuestion(locked, o) {
+    const q = el('div', 'plan-q plan-q-wide');
+    q.id = 'organic-ending';
+    const h = el('div', 'edit-head'); h.append(el('strong', '', 'How does it end?'));
+    const seg = el('div', 'segmented');
+    seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'How does it end?');
+    const word = el('input', 'field');
+    word.id = 'organic-word'; word.maxLength = ORGANIC_LIMITS.ctaWord; word.placeholder = 'The word, like GLOW'; word.value = o.cta_word || ''; word.disabled = locked;
+    word.hidden = o.cta !== 'comment';
+    word.setAttribute('translate', 'no');
+    word.addEventListener('input', () => { this.holdOrganic({ ...this.view.plan.organic, cta_word: word.value.trim() }); this.goState(); });
+    word.addEventListener('change', () => { if (/^[A-Za-z0-9]{1,20}$/.test(word.value.trim())) this.saveOrganic({ cta_word: word.value.trim() }); else toast('One word of letters or numbers'); });
+    for (const [v, label] of [['comment', 'Comment a word'], ['link', 'Link in bio'], ['none', 'No CTA'], [null, 'Let the AI pick']]) {
+      const on = (o.cta ?? null) === v;
+      const b = btn(on ? 'on' : '', label, () => {
+        if (locked) return;
+        for (const x of seg.children) x.classList.toggle('on', x === b);
+        word.hidden = v !== 'comment';
+        if (v === 'comment') { word.focus(); if (!/^[A-Za-z0-9]{1,20}$/.test(word.value.trim())) { this.holdOrganic({ ...this.view.plan.organic, cta: 'comment', cta_word: '' }); this.goState(); return; } }
+        this.saveOrganic({ cta: v, cta_word: v === 'comment' ? word.value.trim() : '' });
+      });
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(on)); b.dataset.value = v ?? 'auto'; b.disabled = locked;
+      seg.append(b);
+    }
+    q.append(h, seg, word, el('span', 'line', 'If you pick Comment a word, the video ends with: Comment "GLOW" if you want one.'));
+    return q;
+  }
+
+  // The plan page's Song panel: the songs the AI recommends, one upload, and what happens with none.
+  songPanel() {
+    const { plan: row } = this.view;
+    const g = this.group('Song');
+    g.id = 'organic-song';
+    const songs = row.plan?.songs || [];
+    const list = el('div', 'plan-items');
+    for (const s of songs) list.append(this.item(`${s.title} · ${s.artist}`, s.why || '', [], s.drop ? `The beat hits at: ${s.drop}` : ''));
+    for (const it of list.children) it.setAttribute('translate', 'no');
+    g.append(el('p', 'plan-text', 'Your AI agent picked these songs for your video. Rendr does not give you songs, so get one of them yourself as an MP3, WAV or M4A file, then add it below.'), list);
+    const up = (row.voice_uploads || []).find((u) => u.key === 'SONG');
+    if (up) {
+      const have = el('div', 'plan-song-file');
+      have.append(keep(el('span', '', up.name)), btn('link-btn', 'Remove', async () => {
+        try { await api('DELETE', `/api/plans/${this.planId}/song`); await this.refresh(true); } catch (e) { toast(e.message, null, null, { error: true }); }
+      }));
+      g.append(have);
+    } else {
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.mp3,.wav,.m4a,audio/mpeg,audio/wav,audio/mp4,audio/x-m4a', hidden: true });
+      const drop = el('div', 'clean-drop plan-mini-drop');
+      drop.id = 'organic-song-drop';
+      drop.append(el('span', '', 'Drag your song file here or'), btn('link-btn', 'choose a file', () => input.click()), input);
+      input.addEventListener('change', () => { const f = input.files[0]; input.value = ''; if (f) this.uploadVoice('SONG', f, drop); });
+      drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
+      drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+      drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) this.uploadVoice('SONG', f, drop); });
+      g.append(drop);
+    }
+    g.append(el('p', 'edit-hint plan-hint', 'No song? The video keeps its own sounds.'));
+    return g;
+  }
+
   brandPicker(locked, swipe = false) {
     const { plan } = this.view;
     const q = el('div', 'plan-q plan-q-wide');
     // A swipe always needs a brand (north_star principle 5): it remakes the winner for that brand.
-    const h = el('div', 'edit-head'); h.append(el('strong', '', 'What brand is this for?'), el('span', 'muted', swipe ? 'Required' : '(optional)'));
+    const h = el('div', 'edit-head'); h.append(el('strong', '', 'What brand is this for?'));
+    // Required only while no brand is picked, so a filled question never says it is still needed (F219).
+    if (!swipe || !plan.brand) h.append(el('span', 'muted', swipe ? 'Required' : '(optional)'));
     const pick = el('div', 'plan-brand-pick');
     const add = () => document.dispatchEvent(new CustomEvent('cs:go', { detail: { hash: `#brands/new/for/${this.planId}` } }));
     const brands = this.brands || (plan.brand ? [plan.brand] : []);
@@ -714,14 +1635,16 @@ export class PlanTab {
       const option = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; o.selected = value === mine; return o; };
       sel.append(option('', swipe ? 'Pick a brand' : 'No brand'), ...brands.map((b) => option(b.id, b.name)));
       if (mine && !brands.some((b) => b.id === mine)) sel.append(option(mine, plan.brand.name));
+      sel.value = mine;
       sel.disabled = locked;
-      sel.addEventListener('change', () => this.patch({ brand_id: sel.value || null }));
+      sel.addEventListener('change', () => this.pickPatch({ brand_id: sel.value || null }, { brand: sel.value ? { id: sel.value, name: sel.options[sel.selectedIndex].textContent } : null }));
       pick.append(sel);
       if (!locked) pick.append(btn('link-btn', 'Add brand', add));
     } else if (!locked) {
       pick.append(btn('pill-btn ghost', 'Add brand', add));
     }
     q.append(h, pick, el('span', 'line', plan.brand ? "Your AI agent reads everything in this brand before it plans, so it won't ask you again."
+      : this.organic ? 'Your AI agent shows your real product from this brand\'s photos in every clip.'
       : swipe ? 'A swipe remakes the ad for one of your brands, so your AI agent knows your product, customers and angles.'
         : 'Set up a brand once, with your products, customers and angles, and every plan uses it.'));
     if (!this.brands && !this.loadingBrands) {
@@ -754,7 +1677,7 @@ export class PlanTab {
       `${n} clip${n === 1 ? '' : 's'} in ${brand.name}. Say yes and your AI agent picks which ones fit the winning ad, at no cost.`);
     q.id = 'swipe-broll';
     q.classList.add('plan-q-wide');
-    q.querySelector('.edit-head').append(el('span', 'muted', 'Required'));
+    if (plan.use_brand_broll == null) q.querySelector('.edit-head').append(el('span', 'muted', 'Required'));
     return q;
   }
 
@@ -773,7 +1696,11 @@ export class PlanTab {
       line.append(btn('link-btn', 'Brands', to), '.');
       q.append(shots, line);
     } else {
-      q.append(el('span', 'line bad', `${brand.name} has no product photo yet. Your AI agent will ask you for one.`), btn('link-btn plan-brand-add', 'Add one in Brands', to));
+      // An organic video does need one (Make my video waits, and worker/plans.js refuses brand_needed_organic), so there the
+      // red line says so instead of promising the agent will ask.
+      const need = this.view.plan.kind === 'organic' ? `${brand.name} has no product photo yet. You need one to make your video.`
+        : `${brand.name} has no product photo yet. Your AI agent will ask you for one.`;
+      q.append(el('span', 'line bad', need), btn('link-btn plan-brand-add', 'Add one in Brands', to));
     }
     return q;
   }
@@ -794,7 +1721,7 @@ export class PlanTab {
       drop.append(th, el('span', '', 'Product photo added'));
       if (!locked) drop.append(btn('link-btn', 'Remove', () => this.removeProduct()));
     } else {
-      drop.append(el('span', '', 'Drop a photo or'), btn('link-btn', 'choose one', () => { if (!locked) input.click(); }));
+      drop.append(el('span', '', 'Drop a photo or'), btn('link-btn', 'choose one', () => { if (!locked) input.click(); }), el('span', 'muted', '·'), btn('link-btn', 'Pick from your Library', () => { if (!locked) this.libraryPhoto((f) => this.uploadProduct(f)); }));
       if (!locked) {
         drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
         drop.addEventListener('dragleave', () => drop.classList.remove('over'));
@@ -810,7 +1737,7 @@ export class PlanTab {
   referencePicker(locked, swipe = false) {
     const ad = this.view.plan.reference_ad;
     if (locked && !ad && !swipe) return [];
-    const h = el('div', swipe ? 'edit-head' : 'edit-head plan-sub'); h.append(el('strong', '', swipe ? 'The winning ad' : 'Reference ad'), el('span', 'muted', swipe ? 'Required. A video or an image' : '(optional)'));
+    const h = el('div', swipe ? 'edit-head' : 'edit-head plan-sub'); h.append(el('strong', '', swipe ? 'The winning ad' : 'Reference ad'), el('span', 'muted', swipe ? (ad ? 'A video or an image' : 'Required. A video or an image') : '(optional)'));
     const input = Object.assign(document.createElement('input'), { type: 'file', accept: swipe ? '.mp4,.mov,.png,.jpg,.jpeg,.webp,video/mp4,video/quicktime,image/png,image/jpeg,image/webp' : '.mp4,.mov,video/mp4,video/quicktime', hidden: true });
     input.id = 'plan-reference-file';
     input.addEventListener('change', () => { const f = input.files[0]; input.value = ''; if (f) this.uploadReference(f, drop); });
@@ -824,7 +1751,7 @@ export class PlanTab {
           : Object.assign(document.createElement('video'), { src: ad.url, muted: true, playsInline: true, preload: 'metadata' }));
         drop.append(th);
       }
-      const name = el('span', '', ad.name); name.id = 'plan-reference-name';
+      const name = keep(el('span', '', ad.name)); name.id = 'plan-reference-name';
       drop.append(name);
       if (!locked) drop.append(btn('link-btn', 'Replace', () => input.click()), btn('link-btn', 'Remove', () => this.removeReference()));
       // Keep this winning ad in a Swipe File (PRD swipe-engine-swipe-files §9 item 6); it changes nothing in the swipe.
@@ -841,9 +1768,9 @@ export class PlanTab {
     // Its Meta Ads Library link: kept with the ad, and Get the ad downloads the ad from it (T-163, through Apify).
     const link = el('input', 'field');
     link.id = 'swipe-source'; link.type = 'url'; link.maxLength = 500; link.disabled = locked;
-    link.placeholder = 'https://www.facebook.com/ads/library/?id=…'; link.value = this.view.plan.source_url || '';
+    link.placeholder = 'https://www.facebook.com/ads/library/?id=… or a TikTok, Instagram, YouTube or Pinterest link'; link.value = this.view.plan.source_url || '';
     link.addEventListener('change', () => { if (link.value.trim() !== (this.view.plan.source_url || '')) this.quietPatch({ source_url: link.value.trim() }); });
-    const lh = el('div', 'edit-head plan-sub'); lh.append(el('strong', '', 'Or paste its Meta Ads Library link'));
+    const lh = el('div', 'edit-head plan-sub'); lh.append(el('strong', '', 'Or paste its link'));
     const row = el('div', 'edit-actions');
     row.append(link);
     if (!locked) {
@@ -851,8 +1778,7 @@ export class PlanTab {
       get.id = 'swipe-get';
       row.append(get);
     }
-    return [h, input, drop, el('p', 'edit-hint plan-hint', 'Drop the video or image, or paste its link below and get it from the Meta Ads Library. Your AI agent studies it shot by shot, word for word.'),
-      lh, row, el('p', 'edit-hint plan-hint', 'For example https://www.facebook.com/ads/library/?id=1123225530627648. It takes up to a minute.')];
+    return [h, input, drop, lh, row, el('p', 'edit-hint plan-hint', 'Takes up to a minute. Your AI agent studies the ad shot by shot.')];
   }
 
   // Saved characters as face cards with a check when picked. The + says where saved characters come from.
@@ -873,7 +1799,7 @@ export class PlanTab {
     if (mine && !(this.projects || []).some((p) => p.id === mine)) sel.append(option(mine, plan.project.name));
     sel.disabled = fixed;
     sel.addEventListener('change', () => this.patch({ project_id: sel.value || null }));
-    q.append(h, sel, el('span', 'line', 'Pick a project you already have, and your AI agent asks which of its clips to reuse.'));
+    q.append(h, sel, el('span', 'line', 'A project is the folder on your Dashboard where the pictures and clips are saved. Leave it as a new project, or pick one you already have and your AI agent asks which clips to reuse.'));
     if (!this.projects && !this.loadingProjects) {
       this.loadingProjects = true;
       api('GET', '/api/projects').then((r) => { this.projects = (r.items || []).map((p) => ({ id: p.id, name: p.name })); if (this.page === 'script' && !this.busy()) this.render(); })
@@ -903,25 +1829,39 @@ export class PlanTab {
       f.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
       faces.append(f);
     }
-    const add = el('div', 'plan-face');
-    const plus = btn('add', '+', () => toast('Save a character from the Characters page of any plan, and it shows up here.'));
-    plus.setAttribute('aria-label', 'How to save a character');
-    add.append(plus);
-    faces.append(add);
+    // No lone + card: nothing can be added from here. With none saved yet, one line says where they come from (F47).
+    if (!characters.length) faces.append(el('span', 'line', 'No saved characters yet. When your characters are made, press Save character on the Characters step and they will show here.'));
     q.append(h, faces);
     return q;
   }
+
+  // In house, a customer with no AI connected has nobody to carry out a plan request: Rendr's own AI doesn't plan ads yet
+  // (in-house milestone 8, which replaces this). Team logins (null) and own keys are unchanged (F15).
+  noAi() { return billingMode() === 'in_house' && this.account.claude_connected === false; }
 
   // Plan my ad waits for a script and an ad type or a description, and names what is missing.
   goState() {
     const go = this.root.querySelector('#plan-go');
     if (!go || !this.view) return;
     const { plan, request } = this.view;
+    if (this.noAi() && plan.kind !== 'free') { go.disabled = false; go.textContent = 'Connect your AI'; const m = this.root.querySelector('#plan-missing'); if (m) m.hidden = true; return; }
     const brief = this.root.querySelector('#plan-brief')?.value.trim() || '';
+    // The brand list has loaded and is empty: there is nothing to pick, so say to add one (F62).
+    const noBrands = !plan.brand && Array.isArray(this.brands) && !this.brands.length;
+    if (plan.kind === 'organic') {
+      const o = plan.organic || {};
+      const miss = !plan.brand ? (noBrands ? ADD_BRAND_FIRST : 'Pick the brand this video is for.') : !plan.brand.photos?.length ? `Add a product photo to ${plan.brand.name} in Brands.`
+        : o.cta === 'comment' && !o.cta_word ? 'Type the word people comment.' : '';
+      go.disabled = Boolean(miss);
+      go.textContent = request?.step === 'plan' ? 'Update request' : 'Make my video';
+      const mm = this.root.querySelector('#plan-missing');
+      if (mm) { mm.textContent = miss; mm.hidden = !miss; }
+      return;
+    }
     const missing = plan.kind === 'swipe'
-      ? (!plan.brand ? 'Pick the brand this swipe is for.' : !plan.reference_ad ? 'Add the winning ad: its video or its image.' : plan.script_pending ? 'Your script is still being read.'
+      ? (!plan.brand ? (noBrands ? ADD_BRAND_FIRST : 'Pick the brand this swipe is for.') : !plan.reference_ad ? 'Add the winning ad: its video or its image.' : plan.script_pending ? 'Your script is still being read.'
         : plan.brand.broll && adKeyOf(plan) !== IMAGE_AD && plan.use_brand_broll == null ? `Say whether to use your B-roll from ${plan.brand.name}.` : '')
-      : !plan.has_script ? (plan.script_pending ? 'Your script is still being read.' : 'Add your script first.')
+      : !plan.has_script || this.hiddenScript === this.planId ? (plan.script_pending ? 'Your script is still being read.' : 'Add your script first.')
         : !adTypeOf(plan.ad_type) && !brief ? 'Pick an ad type or describe your ad.' : '';
     go.disabled = Boolean(missing);
     go.textContent = request?.step === 'plan' ? 'Update request' : plan.kind === 'swipe' ? 'Swipe it' : 'Plan my ad';
@@ -940,13 +1880,41 @@ export class PlanTab {
   }
 
   async patch(body) {
-    try { this.apply(await api('PATCH', `/api/plans/${this.planId}`, body), true); } catch (e) { toast(e.message); }
+    try { this.apply(await api('PATCH', `/api/plans/${this.planId}`, body), true); } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   // A text box saved when the person leaves it: the page is not drawn again, so the box they moved to keeps its focus.
   // A refused value is said and the page drawn again from the server.
   async quietPatch(body) {
-    try { const v = await api('PATCH', `/api/plans/${this.planId}`, body); this.view = v; this.sig = sigOf(v); } catch (e) { toast(e.message); await this.refresh(true); }
+    try { const v = keepOrganicAnswers(await api('PATCH', `/api/plans/${this.planId}`, body), this.organicLocal); this.view = v; this.sig = sigOf(v); } catch (e) { toast(e.message, null, null, { error: true }); this.organicLocal = null; await this.refresh(true); }
+  }
+
+  // A pick that only changes what the page shows (the ad's shape and its length, the owner 2026-12-02: the page took
+  // seconds to move): the page shows it at once and the save goes behind it, one save at a time in the order clicked.
+  // Only the last save's answer is drawn, so a quick second click is never undone by the first one's answer, and a poll
+  // that set off before the pick cannot put the old value back (refresh). A refused save puts back what was there and
+  // says why.
+  livePatch(body) {
+    const id = this.planId;
+    const before = Object.fromEntries(Object.keys(body).map((k) => [k, this.view.plan[k]]));
+    this.view = { ...this.view, plan: { ...this.view.plan, ...body } };
+    this.sig = sigOf(this.view);
+    this.render();
+    const n = this.liveSeq = (this.liveSeq || 0) + 1;
+    this.livePending = (this.livePending || 0) + 1;
+    this.liveSaves = (this.liveSaves || Promise.resolve()).then(async () => {
+      try {
+        const v = await api('PATCH', `/api/plans/${id}`, body);
+        if (this.planId === id && n === this.liveSeq) this.apply(v);
+      } catch (e) {
+        toast(`Not saved: ${e.message}`);
+        if (this.planId !== id || n !== this.liveSeq) return;
+        this.view = { ...this.view, plan: { ...this.view.plan, ...before } };
+        this.sig = sigOf(this.view);
+        this.render();
+      } finally { this.livePending -= 1; }
+    });
+    return this.liveSaves;
   }
 
   // A new ad type starts on its questions' first choices, so the page always shows what the AI will be told.
@@ -954,7 +1922,49 @@ export class PlanTab {
     const body = { ad_type: id };
     if (TALKING_TYPES.includes(id)) Object.assign(body, { make: 'talking', places: 'one' });
     if (id === 'animation') body.speech = 'characters';
-    return this.patch(body);
+    return this.pickPatch(body);
+  }
+
+  // The script writer's picks (brand, ad style, hooks) show at once and save behind (the owner, 2026-12-07: "a large
+  // delay between picking something and the whole page getting updated": patch() waited for the server's answer before
+  // anything moved). `show` is what the page draws for a pick the server describes in more words (a brand is {id, name}
+  // until the saved plan comes back). Picks within PICK_SAVE_MS are saved as one, the last value winning, one save at a
+  // time. Only a save with no newer pick behind it is drawn. A refused save puts back what was there, with Try again.
+  pickPatch(body, show = {}) {
+    const id = this.planId;
+    const shown = { ...body, ...show };
+    delete shown.brand_id;
+    this.pickBefore = { ...Object.fromEntries(Object.keys(shown).map((k) => [k, this.view.plan[k]])), ...(this.pickBefore || {}) };
+    this.pickBody = { ...(this.pickBody || {}), ...body };
+    this.pickShow = { ...(this.pickShow || {}), ...show };
+    this.view = { ...this.view, plan: { ...this.view.plan, ...shown } };
+    this.sig = sigOf(this.view);
+    const hadFocus = document.activeElement?.id;
+    this.render();
+    if (hadFocus) this.root.querySelector(`#${hadFocus}`)?.focus({ preventScroll: true });
+    this.liveSeq = (this.liveSeq || 0) + 1;
+    this.livePending = (this.livePending || 0) + 1;
+    this.liveSaves = (this.liveSaves || Promise.resolve()).then(async () => {
+      try {
+        await new Promise((r) => setTimeout(r, PICK_SAVE_MS));
+        const send = this.pickBody;
+        if (!send) return; // an earlier save already took this pick
+        const before = this.pickBefore; const shownNow = this.pickShow;
+        this.pickBody = null; this.pickBefore = null; this.pickShow = null;
+        const sent = this.liveSeq;
+        try {
+          const v = await api('PATCH', `/api/plans/${id}`, send);
+          if (this.planId === id && sent === this.liveSeq) this.apply(v);
+        } catch (e) {
+          toast(`Not saved: ${e.message}`, 'Try again', () => this.pickPatch(send, shownNow), { error: true });
+          if (this.planId !== id || sent !== this.liveSeq) return;
+          this.view = { ...this.view, plan: { ...this.view.plan, ...before } };
+          this.sig = sigOf(this.view);
+          this.render();
+        }
+      } finally { this.livePending -= 1; }
+    });
+    return this.liveSaves;
   }
 
   async saveBrief() {
@@ -964,13 +1974,16 @@ export class PlanTab {
   }
 
   async planMyAd() {
+    await this.organicSaving; // an organic video's last answers are saved before the plan is asked for
+    if (this.noAi() && this.view.plan.kind !== 'free') { document.dispatchEvent(new CustomEvent('cs:open-settings')); return; }
     await this.saveBrief();
     try {
       await api('POST', `/api/plans/${this.planId}/requests`, { step: 'plan' });
-      toast(SENT_TOAST);
+      toast(sentNote());
       this.page = 'plan';
+      this.pageByDefault = false;
       await this.refresh(true);
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   async uploadScript(file) {
@@ -981,7 +1994,7 @@ export class PlanTab {
     try {
       this.pasting = false;
       this.apply(await this.xhr('POST', `/api/plans/${this.planId}/script`, file, { 'Content-Type': type, 'X-File-Name': encodeURIComponent(file.name) }, () => {}), true);
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   async pasteScript(text) {
@@ -989,18 +2002,19 @@ export class PlanTab {
     try {
       const v = await api('POST', `/api/plans/${this.planId}/script`, { text });
       this.pasting = false;
+      this.pasteDraft = '';
       this.apply(v, true);
-    } catch (e) { toast(e.message); }
+    } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   async uploadProduct(file) {
     if (!PHOTO_TYPES.includes(file.type)) { toast('Use PNG, JPG or WEBP images'); return; }
     if (file.size > PHOTO_MAX) { toast('Product photos can be up to 20 MB'); return; }
-    try { this.apply(await api('POST', `/api/plans/${this.planId}/product`, file, { contentType: file.type, headers: { 'X-File-Name': encodeURIComponent(file.name) } }), true); } catch (e) { toast(e.message); }
+    try { this.apply(await api('POST', `/api/plans/${this.planId}/product`, file, { contentType: file.type, headers: { 'X-File-Name': encodeURIComponent(file.name) } }), true); } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   async removeProduct() {
-    try { this.apply(await api('DELETE', `/api/plans/${this.planId}/product`), true); } catch (e) { toast(e.message); }
+    try { this.apply(await api('DELETE', `/api/plans/${this.planId}/product`), true); } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   // Up to 95 MB in one request, over that in 50 MB parts (the voiceover's scheme), with a progress line in the drop.
@@ -1011,7 +2025,7 @@ export class PlanTab {
     if (image) {
       if (file.size > REFERENCE_IMAGE_MAX) { toast('Images can be up to 30 MB'); return; }
       drop.replaceChildren(el('span', '', `Uploading ${file.name}`));
-      try { this.apply(await this.xhr('POST', `/api/plans/${this.planId}/reference`, file, { 'Content-Type': image, 'X-File-Name': encodeURIComponent(file.name) }, () => {}), true); } catch (e) { toast(e.message); this.render(); }
+      try { this.apply(await this.xhr('POST', `/api/plans/${this.planId}/reference`, file, { 'Content-Type': image, 'X-File-Name': encodeURIComponent(file.name) }, () => {}), true); } catch (e) { toast(e.message, null, null, { error: true }); this.render(); }
       return;
     }
     const type = REFERENCE_TYPES[ext] || (Object.values(REFERENCE_TYPES).includes(file.type) ? file.type : '');
@@ -1027,20 +2041,21 @@ export class PlanTab {
         ? await this.sendParts(`/api/plans/${this.planId}/reference/uploads`, { name: file.name, type, size: file.size }, file, progress)
         : await this.xhr('POST', `/api/plans/${this.planId}/reference`, file, { 'Content-Type': type, 'X-File-Name': encodeURIComponent(file.name) }, progress);
       this.apply(v, true);
-    } catch (e) { toast(e.message); this.render(); }
+    } catch (e) { toast(e.message, null, null, { error: true }); this.render(); }
   }
 
-  // The winning ad from its Ads Library link: the server gets it from Meta through Apify and keeps it like an upload.
+  // The winning ad from its link (an Ads Library ad, a TikTok, an Instagram post, a YouTube video or a pin): the server
+  // gets it through Apify and keeps it like an upload.
   async getFromLink(url, drop) {
     const value = String(url || '').trim();
-    if (!value) { toast('Paste the ad\'s link from the Meta Ads Library first'); return; }
-    drop.replaceChildren(el('span', '', 'Getting the ad from the Meta Ads Library. This takes up to a minute.'));
+    if (!value) { toast('Paste the ad\'s link first'); return; }
+    drop.replaceChildren(el('span', '', 'Getting the ad from its link. This takes up to a minute.'));
     const go = this.root.querySelector('#swipe-get'); if (go) go.disabled = true;
-    try { this.apply(await api('POST', `/api/plans/${this.planId}/reference/link`, { url: value }), true); toast('Got the ad'); } catch (e) { toast(e.message); this.render(); }
+    try { this.apply(await api('POST', `/api/plans/${this.planId}/reference/link`, { url: value }), true); toast('Got the ad'); } catch (e) { toast(e.message, null, null, { error: true }); this.render(); }
   }
 
   async removeReference() {
-    try { this.apply(await api('DELETE', `/api/plans/${this.planId}/reference`), true); } catch (e) { toast(e.message); }
+    try { this.apply(await api('DELETE', `/api/plans/${this.planId}/reference`), true); } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   // ---- Page 2: the plan their AI wrote ----
@@ -1050,8 +2065,14 @@ export class PlanTab {
     const p = row.plan;
     if (!p) {
       const wait = el('div', 'plan-card plan-empty-plan');
-      wait.append(el('p', 'plan-lead', 'Your AI agent writes your plan here: the voice, the characters, every start frame and every shot.'), this.statusBox(), this.conn());
-      return [wait];
+      const studio = this.view.plan.kind === 'free' && this.freeAd?.driver === 'studio';
+      wait.append(el('p', 'plan-lead', studio ? 'Rendr writes your plan here: your script, your person, both start frames and both clips.' : this.view.plan.kind === 'organic' ? 'Your AI agent writes your plan here: the hooks, the people, every start frame and shot, the captions and songs.' : 'Your AI agent writes your plan here: the voice, the characters, every start frame and every shot.'), this.statusBox(), ...(studio ? [] : [this.conn()]));
+      // While it is being written, the plan's own shapes stand where it will appear (theme.css .plan-skel).
+      if (this.view.request?.step !== 'plan') return [wait];
+      const skel = el('div', 'plan-skel plan-skel-plan');
+      skel.setAttribute('aria-hidden', 'true');
+      skel.append(...['card short', 'row', 'row', 'row'].map((c) => el('i', c)));
+      return [wait, skel];
     }
     const out = [];
     const ready = el('div', 'plan-done-bar');
@@ -1064,7 +2085,8 @@ export class PlanTab {
     const left = this.auto && !this.view.request && !old ? autoSteps(row) : [];
     if (run) {
       ready.id = 'auto-run';
-      ready.append(el('span', 'ok', 'Auto mode is making your ad'), el('span', 'muted', this.runLine(run)), el('span', 'spacer'));
+      // A free ad is made with no switch, so its bar never says Auto mode or that the run stops (F3).
+      ready.append(el('span', 'ok', row.kind === 'free' ? 'Making your ad' : 'Auto mode is making your ad'), el('span', 'muted', this.runLine(run)), el('span', 'spacer'));
       const now = this.view.request.step;
       ready.append(btn('pill-btn ghost', `See ${stepLabel(now, adKeyOf(row), { short: true })}`, () => this.go(now)));
     } else {
@@ -1074,9 +2096,12 @@ export class PlanTab {
     out.push(ready, this.statusBox());
     if (old) { const note = el('div', 'plan-card'); note.id = 'old-drama-note'; note.append(el('p', 'plan-text', OLD_DRAMA_NOTE)); out.push(note); }
     if (left.length) out.push(...this.autoBox(left));
+    // Without the Auto mode box, the price of every step still to make, before step 1 (2026-12-02). A free ad costs
+    // the person nothing, so it has none.
+    else if (!run && !old && row.kind !== 'free' && autoSteps(row).length) out.push(this.costBox(autoSteps(row)));
     out.push(...this.autoNotes());
     const summary = el('div', 'plan-card plan-summary');
-    summary.append(el('p', 'plan-label', 'Summary'), el('p', 'plan-lead', p.summary));
+    summary.append(el('p', 'plan-label', 'Summary'), keep(el('p', 'plan-lead', p.summary)));
     if (row.reference_ad) { const r = el('p', 'plan-text muted', `${row.kind === 'swipe' ? 'Winning ad' : 'Reference ad'}: ${row.reference_ad.name}`); r.id = 'plan-reference-summary'; summary.append(r); }
     out.push(summary);
     // A swipe's script: the one their AI agent rewrote from the winning ad (or their own), which their yes to the next
@@ -1084,10 +2109,11 @@ export class PlanTab {
     if (row.kind === 'swipe' && row.script_text) {
       const g = this.group('Script');
       const d = el('details', 'plan-words'); d.open = true; d.id = 'swipe-script';
-      d.append(el('summary', '', row.script_name || 'The script'), el('p', 'plan-script-text', row.script_text));
+      d.append(el('summary', '', row.script_name || 'The script'), keep((() => { const box = el('div', 'plan-script-text'); box.append(scriptNodes(row.script_text)); return box; })()));
       g.append(d);
       out.push(g);
     }
+    if (row.kind === 'organic') out.push(this.songPanel());
     const v = p.voice || {};
     const voice = this.group('Voice');
     voice.append(el('p', 'plan-text', v.kind === 'voiceover' ? 'One voice reads over the pictures.' : v.kind === 'song' ? 'A song tells the story, and the characters act out the lines.' : 'People speak in their own clips.'));
@@ -1095,21 +2121,21 @@ export class PlanTab {
     if (v.parts?.length) {
       const d = el('details', 'plan-words');
       d.append(el('summary', '', v.kind === 'song' ? 'The lyrics' : 'The words'));
-      for (const part of v.parts) { const r = el('div', 'plan-word'); r.append(el('span', 'key', part.key), el('p', '', part.text)); d.append(r); }
+      for (const part of v.parts) { const r = el('div', 'plan-word'); r.append(el('span', 'key', part.key), keep(el('p', '', part.text))); d.append(r); }
       voice.append(d);
     }
-    out.push(voice);
+    if (row.kind !== 'organic') out.push(voice);
     if (p.characters?.length) out.push(this.itemsGroup('Characters', p.characters.map((c) => this.item(`${c.key} ${c.name}`, c.about, c.saved_ref_id ? ['Saved'] : []))));
     if (p.sets?.length) out.push(this.itemsGroup('Sets', p.sets.map((s) => this.item(s.key, s.about))));
     // A drama made scene by scene has no start frames, and each of its rows is a scene.
-    if (p.frames?.length) out.push(this.itemsGroup(adKeyOf(row) === IMAGE_AD ? 'Image ads' : 'Start frames', p.frames.map((f) => this.frameItem(f, p))));
+    if (p.frames?.length) out.push(this.itemsGroup(adKeyOf(row) === IMAGE_AD ? 'Image ads' : 'Start frames', p.frames.map((f) => this.frameItem(f, p)), this.view.steps.includes('clips') ? FRAME_TIP : ''));
     if (p.shots?.length) out.push(scenePlan(row) ? this.sceneGroup('Scenes', p.shots) : this.tableGroup('Shots', p.shots, true));
     if (p.broll?.length) out.push(this.tableGroup('B-roll', p.broll, false));
     return out;
   }
 
   group(title) { const g = el('div', 'plan-group'); g.append(el('p', 'plan-label', title)); return g; }
-  itemsGroup(title, items) { const g = this.group(title); const list = el('div', 'plan-items'); list.append(...items); g.append(list); return g; }
+  itemsGroup(title, items, line = '') { const g = this.group(title); if (line) g.append(el('p', 'plan-text muted', line)); const list = el('div', 'plan-items'); list.append(...items); g.append(list); return g; }
 
   item(key, text, tags = [], uses = '') {
     const it = el('div', 'plan-item');
@@ -1132,7 +2158,7 @@ export class PlanTab {
     const wrap = el('div', 'plan-table-wrap');
     const t = el('table', 'plan-shots plan-scenes');
     const head = el('tr');
-    for (const h of ['Key', 'What happens', 'Shots and lines', 'Cast and set', 'Seconds']) head.append(el('th', h === 'Seconds' ? 'num' : '', h));
+    for (const h of ['Scene', 'What happens', 'Shots and lines', 'Cast and set', 'Seconds']) head.append(el('th', h === 'Seconds' ? 'num' : '', h));
     const thead = el('thead'); thead.append(head);
     const tbody = el('tbody');
     for (const r of rows) {
@@ -1149,10 +2175,12 @@ export class PlanTab {
 
   tableGroup(title, rows, shots) {
     const g = this.group(title);
+    // The codes in the first column name the clips and pictures above and in the project (F44).
+    g.append(el('p', 'edit-hint plan-hint', 'Each code is the name of a clip or picture. H is a hook, S is a shot, B is B-roll and F is a start frame.'));
     const wrap = el('div', 'plan-table-wrap');
     const t = el('table', 'plan-shots');
     const head = el('tr');
-    for (const h of ['Key', 'Line', 'What we see', 'Frame', 'Seconds']) head.append(el('th', h === 'Seconds' ? 'num' : '', h));
+    for (const h of ['Clip', 'Words', 'What we see', 'Start frame', 'Seconds']) head.append(el('th', h === 'Seconds' ? 'num' : '', h));
     const thead = el('thead'); thead.append(head);
     const tbody = el('tbody');
     for (const r of rows) {
@@ -1174,7 +2202,7 @@ export class PlanTab {
 
   runLine(run) {
     const step = stepLabel(this.view.request.step, adKeyOf(this.view.plan));
-    if (!this.auto) return `Auto mode is off now, so the run stops after ${step}.`;
+    if (!this.auto && this.view.plan.kind !== 'free') return `Auto mode is off now, so the run stops after ${step}.`;
     return `Step ${run.step_n} of ${run.steps.length}: ${step}. Each step starts by itself, so you can leave this page.`;
   }
 
@@ -1213,7 +2241,7 @@ export class PlanTab {
       else this.models.broll = { ...this.stepModels('clips') };
       if (settings.childNodes.length) left.append(settings);
       // Once in the box, under the first image step whose GPT model runs without an OpenAI key.
-      if ((step === 'cast' || step === 'frames') && !left.querySelector('.fidelity-note') && needsFidelityNote(routeModel(this.stepModels(step).model, this.hasOpenAI))) left.append(this.fidelityNote('tip fidelity-note'));
+      if ((step === 'cast' || step === 'frames') && billingMode() !== 'in_house' && !left.querySelector('.fidelity-note') && needsFidelityNote(routeModel(this.stepModels(step).model, this.hasOpenAI))) left.append(this.fidelityNote('tip fidelity-note'));
       models[step] = this.modelsFor(step);
       estimates[step] = this.estimate(step);
     }
@@ -1222,35 +2250,70 @@ export class PlanTab {
     if (steps.includes('clips') || steps.includes('broll')) left.append(el('div', 'tip', 'We use the same video model for the whole plan.'));
     if (steps.includes('clips') && scenePlan(row)) {
       left.append(el('div', 'tip', SCENE_TIP));
-      if (draftsFirst(row, models.clips?.settings)) left.append(el('div', 'tip', DRAFT_TIP.replace('After your go-ahead in chat, that', 'Your AI agent checks each draft, and that')));
+      if (draftsFirst(row, models.clips?.settings, this.makers)) left.append(el('div', 'tip', DRAFT_TIP.replace('After your go-ahead in chat, that', 'Your AI agent checks each draft, and that')));
     }
 
-    const total = autoTotal(estimates, models);
+    const total = autoTotal(estimates, models, { inHouse: billingMode() === 'in_house' });
     const go = el('div', 'go');
-    const est = el('div', 'est', `About $${total.usd.toFixed(2)}`);
+    const { est, bills, most } = this.totalEst(total);
     est.id = 'auto-total';
-    const bills = [
-      total.credits ? `${n0(total.credits)} KIE credits` : '',
-      total.openai_usd ? `$${total.openai_usd.toFixed(2)} on your OpenAI account` : '',
-      total.elevenlabs_chars ? `${n0(total.elevenlabs_chars)} ElevenLabs credits` : '',
-    ].filter(Boolean);
-    est.append(el('small', '', bills.join(' · ') || 'Everything is already made'));
     // The total prices each missing piece once, and the yes also covers one redo of what fails its check (D-88).
-    const redo = el('small', '', AUTO_REDO_NOTE);
+    const redo = el('small', '', autoRedoNote(most));
     redo.id = 'auto-redo';
     if (bills.length) est.append(redo);
     // A balance the app already knows is empty would stop the run on its first step with nobody there, so it holds
     // the yes back like a missing key and says what to do (app.js refreshBalance; a balance it cannot know says nothing).
-    if (!blocked && total.openai_usd && this.account.openai_empty) blocked = 'Your OpenAI balance in Create Studio is empty, so the GPT image steps would stop. Top up at platform.openai.com and update the balance on your account card, or pick another image model.';
-    if (!blocked && total.credits && this.account.kie_empty) blocked = 'Your KIE balance is empty, so this run would stop on its first step. Top up at kie.ai, then say yes.';
-    const yes = btn('pill-btn primary', 'Yes, make my whole ad', () => this.yesAll(steps));
+    if (!blocked && total.openai_usd && this.account.openai_empty && billingMode() !== 'in_house') blocked = 'Your OpenAI balance in Rendr is empty, so the GPT image steps would stop. Top up at platform.openai.com and update the balance on your account card, or pick another image model.';
+    if (!blocked && total.credits && this.account.kie_empty && billingMode() !== 'in_house') blocked = 'Your KIE balance is empty, so this run would stop on its first step. Top up at kie.ai, then say yes.';
+    // In house it is Make ad, with the whole ad's price on it: one yes and one charge for the whole ad (r2 billing).
+    const makeAd = this.makeAdHere();
+    const yes = makeAd ? btn('pill-btn primary', `Make ad · ${rdText(totalRd(total))}`, () => this.makeAd(steps, total)) : btn('pill-btn primary', 'Yes, make my whole ad', () => this.yesAll(steps));
     yes.id = 'auto-yes';
     yes.disabled = Boolean(blocked);
-    go.append(est, yes, el('div', 'yes-line', blocked || 'One yes for every step. Your AI agent makes them in order, redoes once what fails its check, and edits the ad. Nothing is made before your yes.'));
+    const yesLine = makeAd ? 'One yes and one payment for the whole ad. Your AI agent makes every step in order, redoes once what fails its check, and edits the ad.' : 'One yes for every step. Your AI agent makes them in order, redoes once what fails its check, and edits the ad. Nothing is made before your yes.';
+    go.append(est, yes, el('div', 'yes-line', blocked || yesLine));
     box.append(left, go);
     // The same line as beside every yes: their AI does it, and what to type if it does not start (D-86).
     const foot = el('div', 'plan-foot'); foot.append(this.conn());
     return [box, foot];
+  }
+
+  // A whole ad's total, the same in the Auto mode yes box and the plan page's price (totalCost, 2026-12-02): the price
+  // in dollars and KIE credits, the bills under it when there is more than one, and the share per ad when the plan
+  // makes several (one per hook). `bills` is empty when nothing is left to pay for.
+  totalEst(total) {
+    const c = totalCost(total, { ads: this.view.plan.hooks, mode: billingMode() });
+    const est = el('div', 'est', c.main);
+    est.append(el('small', '', c.bills.join(' · ') || 'Everything is already made'));
+    if (c.perAd) est.append(el('small', '', c.perAd));
+    return { est, bills: c.bills, most: c.most };
+  }
+
+  // Every paid step still to make, priced on the models each page starts on, with one total (2026-12-02: "Show
+  // clearly what each ad will cost, in dollars and in credits"). On the plan page with Auto mode off, so the
+  // person knows what the whole ad costs before step 1; each step still asks for its own yes at its own price.
+  costBox(steps) {
+    const row = this.view.plan;
+    const box = el('div', 'plan-make');
+    box.id = 'cost-box';
+    const left = el('div');
+    const all = this.view.steps.filter((s) => s !== 'plan').every((s) => steps.includes(s));
+    left.append(el('div', 'count', all ? 'What the whole ad costs' : 'What the rest of the ad costs'));
+    const estimates = {}; const models = {};
+    for (const step of steps) {
+      // One video model for the whole plan: the B-roll clips are priced on the clips' pick.
+      models[step] = step === 'broll' && steps.includes('clips') ? this.modelsFor('clips') : this.modelsFor(step);
+      estimates[step] = stepEstimate(row, step, models[step], step === 'voice' ? null : this.toDo(step), this.makers);
+      const c = stepCost(estimates[step], MODELS[models[step].model_key]?.provider, null, billingMode());
+      left.append(el('div', 'tip', `${stepLabel(step, adKeyOf(row))}: ${c.amount}`));
+    }
+    left.append(el('div', 'tip', 'Priced on the models each step starts on. Each step still asks for your yes.'));
+    const go = el('div', 'go');
+    const { est } = this.totalEst(autoTotal(estimates, models, { inHouse: billingMode() === 'in_house' }));
+    est.id = 'cost-total';
+    go.append(est);
+    box.append(left, go);
+    return box;
   }
 
   async yesAll(steps) {
@@ -1260,9 +2323,31 @@ export class PlanTab {
       // The B-roll clips run on the clips' video model, so it is sent once.
       const models = Object.fromEntries(steps.filter((s) => !(s === 'broll' && steps.includes('clips'))).map((s) => [s, this.modelsFor(s)]));
       await api('POST', `/api/plans/${this.planId}/auto`, { models });
-      toast(SENT_TOAST);
+      toast(sentNote());
       await this.refresh(true);
-    } catch (e) { toast(e.message); if (b) b.disabled = false; }
+    } catch (e) { toast(e.message, null, null, { error: true }); if (b) b.disabled = false; }
+  }
+
+  // ---- Make ad (in house; r2 billing, 2026-12-06: one yes and one charge for the whole ad) ----
+  // An in-house plan (a free ad aside) makes every step from the plan page's one Make ad yes.
+  makeAdHere() { return billingMode() === 'in_house' && this.auto && this.view?.plan?.kind !== 'free'; }
+
+  // The billing window first when they haven't agreed (Not now stops here), then one confirm with the whole ad's price,
+  // then the yes. It carries that total, so the ad is never charged more than they were shown (worker/plans.js
+  // startAuto refuses another total, D-88); the Worker charges the whole ad once and opens every step
+  // (usage-billing.js admitRun). A charge that doesn't go through shows its own pop-up (web/api.js onBillingRefused).
+  async makeAd(steps, total) {
+    if (usageTab()?.consent === false && !(await askConsent())) return;
+    if (!(await confirmMakeAd(totalRd(total), autoRedoNote(this.totalEst(total).most)))) return;
+    const b = this.root.querySelector('#auto-yes');
+    if (b) b.disabled = true;
+    try {
+      // The B-roll clips run on the clips' video model, so it is sent once (as yesAll does).
+      const models = Object.fromEntries(steps.filter((s) => !(s === 'broll' && steps.includes('clips'))).map((s) => [s, this.modelsFor(s)]));
+      await api('POST', `/api/plans/${this.planId}/auto`, { models, total_usd: total.usd });
+      toast(sentNote());
+      await this.refresh(true);
+    } catch (e) { if (!e.shown) toast(e.message, null, null, { error: true }); if (b) b.disabled = false; }
   }
 
   // What a run left for the person: why it stopped, and the labels still wrong after their one redo.
@@ -1317,14 +2402,21 @@ export class PlanTab {
   yesLabel(step) {
     const p = this.view.plan.plan || {};
     const total = stepItems(this.view.plan, step).length;
-    // After a dismissed request some labels already have a tile: the yes makes only the rest.
-    const left = this.toDo(step).length;
-    if (step !== 'voice' && left < total) return !left ? 'Finish this step' : left === 1 ? 'Make the last one' : `Make the other ${left}`;
-    const all = (what) => (total === 1 ? `Make 1 ${what.one}` : `Make all ${total} ${what.many}`);
+    // After a dismissed request some labels already have a tile: the yes makes only the rest, and names them in the
+    // same words as the full yes ("Make the other 2 start frames", "Make the last set").
+    const todo = this.toDo(step);
+    const left = todo.length;
+    const some = step !== 'voice' && left < total;
+    if (some && !left) return 'Finish this step';
+    const all = (what) => (some ? (left === 1 ? `Make the last ${what.one}` : `Make the other ${left} ${what.many}`)
+      : total === 1 ? `Make 1 ${what.one}` : `Make all ${total} ${what.many}`);
     if (step === 'cast') {
-      const sets = (p.sets || []).length; const chars = total - sets;
+      // Counted over what is still to make, so the last one left is called a set or a character sheet, whichever it is.
+      const open = new Set(todo.map((k) => k.toLowerCase()));
+      const sets = (p.sets || []).filter((s) => open.has(String(s.key).toLowerCase())).length; const chars = left - sets;
       if (!chars) return all({ one: 'set', many: 'sets' });
-      return sets ? `Make all ${total} character sheets and sets` : all({ one: 'character sheet', many: 'character sheets' });
+      if (!sets) return all({ one: 'character sheet', many: 'character sheets' });
+      return some ? `Make the other ${left} character sheets and sets` : `Make all ${total} character sheets and sets`;
     }
     if (step === 'frames') return all({ one: 'start frame', many: 'start frames' });
     if (step === 'broll' || adTypeOf(this.view.plan.ad_type) === 'voiceover-broll') return all({ one: 'B-roll clip', many: 'B-roll clips' });
@@ -1339,11 +2431,11 @@ export class PlanTab {
     const row = this.view.plan;
     let m;
     if (step === 'cast' || step === 'frames') {
-      const d = IMAGE_DEFAULT(step, true);
+      const d = IMAGE_DEFAULT(step, true, row);
       m = { model: d.model_key, resolution: d.settings.resolution, quality: d.settings.quality, ratio: d.settings.aspect_ratio };
     } else if (step === 'clips' || step === 'broll') {
       const d = row.video_model?.model_key ? row.video_model : VIDEO_DEFAULT(row);
-      m = { model: d.model_key, resolution: d.settings?.resolution || MODELS[d.model_key].defaults.resolution, ratio: '9:16' };
+      m = { model: d.model_key, resolution: d.settings?.resolution || MODELS[d.model_key].defaults.resolution };
     } else if (step === 'voice') {
       m = row.plan?.voice?.kind === 'song'
         ? { model: SONG_DEFAULT.model_key, style: row.plan.voice.style || '', vocal: 'any' }
@@ -1351,7 +2443,17 @@ export class PlanTab {
         : { model: VOICE_DEFAULT.model_key, voice_id: row.plan?.voice?.voice_id || null, voice_name: row.plan?.voice?.voice_name || '', speed: VOICE_DEFAULT.speed };
     }
     this.models[step] = m;
+    // Their voices are read once per tab, so a plan opened after they came in starts on the first one here (F41).
+    if (step === 'voice' && row.plan?.voice?.kind !== 'song') this.firstVoice(m);
     return m;
+  }
+
+  // No voice yet, or one that is not among theirs (a plan can name a voice that was since deleted): the first of theirs.
+  // Run when the voices come in (loadVoices) and when a plan's voice pick starts (stepModels), since each plan's picks
+  // start fresh (openPlan) but the voices are read once per tab.
+  firstVoice(s) {
+    const list = this.voices?.list || [];
+    if (s && list[0] && !list.some((v) => v.id === s.voice_id)) { s.voice_id = list[0].id; s.voice_name = list[0].name; }
   }
 
   // The request body's models, in the shape checkModels takes.
@@ -1363,13 +2465,19 @@ export class PlanTab {
         : { model_key: s.model, voice_id: s.voice_id, voice_name: s.voice_name, speed: s.speed };
     }
     const key = routeModel(s.model, this.hasOpenAI);
-    const settings = { aspect_ratio: s.ratio, resolution: s.resolution };
+    // A clip's shape follows the model picked: the ad's shape, or the closest one it makes (videoRatio).
+    const ratio = step === 'clips' || step === 'broll' ? videoRatio(key, s.resolution, this.view.plan) : s.ratio;
+    const settings = { aspect_ratio: ratio, resolution: s.resolution };
     if ((step === 'cast' || step === 'frames') && MODELS[key].fidelity) settings.quality = s.quality || 'medium';
     return { model_key: key, settings };
   }
 
   // A paid step's estimate covers only the labels with no finished tile yet (all of them until something is made).
-  estimate(step) { return stepEstimate(this.view.plan, step, this.modelsFor(step), step === 'voice' ? null : this.toDo(step)); }
+  estimate(step) { return stepEstimate(this.view.plan, step, this.modelsFor(step), step === 'voice' ? null : this.toDo(step), this.makers); }
+  // Which maker keys a customer has (null for the team, whose clips run on KIE), for the estimates and the money shown.
+  // Every model is offered, in house and on own keys (round 9: one provider a model).
+  pickable(keys) { return keys; }
+  get makers() { return this.account.role === 'customer' ? { kie: Boolean(this.account.kie), ...(this.account.inhouse ? { inhouse: true } : {}) } : null; }
 
   beforePage(step) {
     const out = [this.statusBox()];
@@ -1385,17 +2493,25 @@ export class PlanTab {
     if (step === 'cast' || step === 'frames') {
       settings.append(...this.imageControls(step));
       const frames = this.view.plan.plan?.frames || [];
-      if (step === 'frames' && frames.some((f) => f.talking)) tips.push('High recommended for frames with a person talking.');
+      if (step === 'cast' && (this.view.plan.plan?.characters || []).some((c) => !c.saved_ref_id)) tips.push('Have your own photo of a character? Click Upload photo beside them. It costs nothing.');
+      // In house there is no Fidelity choice to point at, so the tip about High stays out (F45).
+      if (step === 'frames' && this.view.steps.includes('clips')) tips.push(FRAME_TIP);
+      if (step === 'frames' && frames.some((f) => f.talking) && billingMode() !== 'in_house') tips.push('High recommended for frames with a person talking.');
       if (step === 'frames' && frames.some((f) => f.product_text) && MODELS[routeModel(this.stepModels(step).model, this.hasOpenAI)].fidelity) tips.push('Frames with product text use High.');
     } else {
       settings.append(...this.videoControls(step));
       tips.push('We use the same video model for the whole plan.');
-      if (scenePlan(this.view.plan)) tips.push(SCENE_TIP, ...(draftsFirst(this.view.plan, this.modelsFor(step).settings) ? [DRAFT_TIP] : []));
+      // The picked model can't make the ad's shape: say so, and what the clips are made in instead.
+      const s = this.stepModels(step);
+      const note = ratioNote(s.model, s.resolution, this.view.plan);
+      if (note) tips.push(note);
+      if (scenePlan(this.view.plan)) tips.push(SCENE_TIP, ...(draftsFirst(this.view.plan, this.modelsFor(step).settings, this.makers) ? [DRAFT_TIP] : []));
     }
     left.append(settings, ...tips.map((t) => el('div', 'tip', t)));
-    if ((step === 'cast' || step === 'frames') && needsFidelityNote(routeModel(this.stepModels(step).model, this.hasOpenAI))) left.append(this.fidelityNote('tip fidelity-note'));
-    // Where the video model is picked is where a person with Higgsfield credits looks for them (2026-11-13).
-    if ((step === 'clips' || step === 'broll') && this.account.claude_connected != null) {
+    if ((step === 'cast' || step === 'frames') && billingMode() !== 'in_house' && needsFidelityNote(routeModel(this.stepModels(step).model, this.hasOpenAI))) left.append(this.fidelityNote('tip fidelity-note'));
+    // Where the video model is picked is where a person with Higgsfield credits looks for them (2026-11-13). Not in
+    // house: Rendr makes the clips and every price is in Rendr Dollars (2026-12-05).
+    if ((step === 'clips' || step === 'broll') && this.account.claude_connected != null && billingMode() !== 'in_house') {
       const higgs = el('div', 'tip');
       higgs.append('Have Higgsfield credits? Your AI agent can make these clips there. ', btn('link-btn', 'Show me how', () => document.dispatchEvent(new CustomEvent('cs:open-settings', { detail: { section: 'higgsfield' } }))));
       left.append(higgs);
@@ -1419,16 +2535,20 @@ export class PlanTab {
     const left = step === 'voice' ? total : this.toDo(step).length;
     const e = el('div', 'est');
     e.id = 'plan-estimate';
-    if (est.elevenlabs_chars != null) {
-      e.textContent = `About ${n0(est.elevenlabs_chars)} ElevenLabs credits`;
-    } else {
-      const openai = MODELS[this.modelsFor(step).model_key]?.provider === 'openai';
-      e.textContent = openai ? `About $${creditsToUsd(est.credits).toFixed(2)}` : `About ${n0(est.credits)} credits`;
-      e.append(el('small', '', openai ? 'on your OpenAI account' : 'from your KIE balance'));
-    }
+    // In dollars and in credits, on the bill it lands on (stepCost, 2026-12-02).
+    const c = stepCost(est, MODELS[this.modelsFor(step).model_key]?.provider, null, billingMode());
+    e.textContent = `About ${c.amount}`;
+    if (c.where) e.append(el('small', '', c.where));
     // Everything made: nothing left to pay for, so no estimate.
     if (left) go.append(e);
     if (this.view.request?.step === step) return go;
+    // In house every step is made from the plan page's one Make ad yes (r2 billing), so this page has no yes of its
+    // own while the plan still has it to make. Its price stays, for what this page makes.
+    if (this.makeAdHere() && autoSteps(this.view.plan).includes(step)) {
+      if (!this.view.request) go.append(el('div', 'yes-line', 'Press Make ad on the Plan page. One yes makes this step and every other one.'), btn('link-btn', 'Go to the Plan page', () => this.go('plan')));
+      if (step === 'broll' && !this.view.request) go.append(btn('link-btn', 'Skip B-roll', () => this.skipBroll()));
+      return go;
+    }
     const b = btn('pill-btn primary', yes, () => this.yes(step));
     b.id = 'plan-yes';
     const ready = step !== 'voice' || this.view.plan.plan?.voice?.kind === 'song' || this.stepModels('voice').voice_id;
@@ -1436,18 +2556,26 @@ export class PlanTab {
     go.append(b);
     if (step === 'broll') go.append(btn('link-btn', 'Skip B-roll', () => this.skipBroll()));
     const partLine = !left ? 'Everything here is made. Your AI agent checks it and finishes this step.' : left < total ? 'This makes only the ones not made yet.' : null;
-    go.append(el('div', 'yes-line', line || partLine || 'This generates everything on this page.'));
+    // A voiceover's yes waits for its voice, and says why: the voices are still loading, or they did not come (F41).
+    const wait = ready ? null : this.voices?.loading ? 'Loading your voices.' : 'Your voices did not load. Reload the page, or upload your own voiceover below.';
+    go.append(el('div', 'yes-line', wait || line || partLine || 'This generates everything on this page.'));
     return go;
   }
 
   // The list of what a page will make, before the yes. `only` (labels) leaves out what already has a tile.
   toMake(step, only = null) {
     const p = this.view.plan.plan || {};
-    const keep = only ? new Set(only.map((k) => k.toLowerCase())) : null;
-    const wanted = (r) => !keep || keep.has(String(r.key).toLowerCase());
+    const picked = only ? new Set(only.map((k) => k.toLowerCase())) : null;
+    const wanted = (r) => !picked || picked.has(String(r.key).toLowerCase());
     const g = this.group('What will be made');
     if (step === 'cast') {
-      const items = [...(p.characters || []).filter((c) => !c.saved_ref_id && wanted(c)).map((c) => this.item(`${c.key} ${c.name}`, c.about)), ...(p.sets || []).filter(wanted).map((s) => this.item(s.key, s.about))];
+      // Each character can be the person's own photo instead, at no cost (uploadCastPhoto). Sets are always made.
+      const charItem = (c) => {
+        const it = this.item(`${c.key} ${c.name}`, c.about);
+        if (!this.view.request) it.append(this.photoButton(c, 'Upload photo'));
+        return it;
+      };
+      const items = [...(p.characters || []).filter((c) => !c.saved_ref_id && wanted(c)).map(charItem), ...(p.sets || []).filter(wanted).map((s) => this.item(s.key, s.about))];
       const list = el('div', 'plan-items'); list.append(...items); g.append(list);
     } else if (step === 'frames') {
       const list = el('div', 'plan-items'); list.append(...(p.frames || []).filter(wanted).map((f) => this.frameItem(f, p))); g.append(list);
@@ -1461,25 +2589,36 @@ export class PlanTab {
 
   imageControls(step) {
     const s = this.stepModels(step);
+    const redraw = () => this.redrawMake(step);
+    const sizesFor = (pick) => {
+      const key = routeModel(pick, this.hasOpenAI);
+      return makerResolutions(key, this.makers).filter((size) => makerRatios(key, size, this.makers).includes(s.ratio));
+    };
+    const keys = makerModels(IMAGE_MODEL_KEYS, this.makers, this.hasOpenAI).filter((k) => sizesFor(k).length);
+    // A saved pick (or the default) can fall outside the current provider's shapes or sizes.
+    if (!keys.includes(s.model)) s.model = keys[0];
     const key = routeModel(s.model, this.hasOpenAI);
     const m = MODELS[key];
-    const redraw = () => this.redrawMake(step);
-    const out = [this.menuControl('Model', m.label, IMAGE_MODEL_KEYS.map((k) => {
+    // Only the models that make this step's shape (the ad's shape for frames) are offered.
+    const fits = (k) => { const rk = routeModel(k, this.hasOpenAI); return MODELS[rk].resolutions.some((r) => allowedRatios(rk, r).includes(s.ratio)); };
+    // A saved size can fall outside the current provider's sizes for this shape (master, Nano Banana 3).
+    const sizes = sizesFor(s.model);
+    if (!sizes.includes(s.resolution)) s.resolution = sizes.includes('2K') ? '2K' : sizes[0];
+    const out = [this.menuControl('Model', m.label, this.pickable(IMAGE_MODEL_KEYS).filter((k) => k === s.model || fits(k)).map((k) => {
       const r = MODELS[routeModel(k, this.hasOpenAI)];
-      return { value: k, label: r.label, hint: r.provider === 'openai' ? 'OpenAI · fidelity' : `from ${Math.min(...Object.values(r.price))} credits` };
+      // An OpenAI model has no KIE price table (it bills OpenAI), so only the others work out their lowest price.
+      const low = r.price ? Math.min(...Object.values(r.price)) : 0;
+      return { value: k, label: r.label, hint: billingMode() === 'in_house' && r.provider !== 'openai' ? `from ${priceText({ credits: low }, 'in_house', '')}` : r.provider === 'openai' ? 'OpenAI · fidelity' : `from ${low} credits` };
     }), s.model, (v) => {
       s.model = v;
-      const nm = MODELS[routeModel(v, this.hasOpenAI)];
-      if (!nm.resolutions.includes(s.resolution)) s.resolution = nm.resolutions.includes('2K') ? '2K' : nm.defaults.resolution;
-      if (!allowedRatios(routeModel(v, this.hasOpenAI), s.resolution).includes(s.ratio)) s.resolution = nm.defaults.resolution;
       redraw();
     })];
-    if (m.twinOf) out.push(this.fidelityLocked());
+    if (m.twinOf && billingMode() !== 'in_house') out.push(this.fidelityLocked());
     if (m.fidelity) {
       const fid = FIDELITY.find((f) => f.id === (s.quality || 'medium'));
       out.push(this.menuControl('Fidelity', fid.label, FIDELITY.map((f) => ({ value: f.id, label: f.label, hint: f.hint })), s.quality, (v) => { s.quality = v; redraw(); }));
     }
-    out.push(this.menuControl('Size', `${s.resolution} · ${s.ratio}`, m.resolutions.filter((r) => allowedRatios(key, r).includes(s.ratio)).map((r) => ({ value: r, label: `${r} · ${s.ratio}` })), s.resolution, (v) => { s.resolution = v; redraw(); }));
+    out.push(this.menuControl('Size', `${s.resolution} · ${s.ratio}`, sizes.map((r) => ({ value: r, label: `${r} · ${s.ratio}` })), s.resolution, (v) => { s.resolution = v; redraw(); }));
     return out;
   }
 
@@ -1490,7 +2629,7 @@ export class PlanTab {
     if (scenes && s.model !== SCENE_MODEL) { s.model = SCENE_MODEL; if (!MODELS[SCENE_MODEL].resolutions.includes(s.resolution)) s.resolution = MODELS[SCENE_MODEL].defaults.resolution; }
     const m = MODELS[s.model];
     const redraw = () => this.redrawMake(step);
-    const keys = scenes ? [SCENE_MODEL] : VIDEO_MODEL_KEYS;
+    const keys = scenes ? [SCENE_MODEL] : this.pickable(VIDEO_MODEL_KEYS);
     return [
       this.menuControl('Video model', m.label, keys.map((k) => ({ value: k, label: MODELS[k].label, hint: scenes ? 'makes a scene from your sheets and sets' : MODELS[k].needsStart ? 'needs a start frame' : '' })), s.model, (v) => {
         s.model = v;
@@ -1509,13 +2648,13 @@ export class PlanTab {
     if (b) b.disabled = true;
     try {
       await api('POST', `/api/plans/${this.planId}/requests`, { step, models: this.modelsFor(step) });
-      toast(SENT_TOAST);
+      toast(sentNote());
       await this.refresh(true);
-    } catch (e) { toast(e.message); if (b) b.disabled = false; }
+    } catch (e) { toast(e.message, null, null, { error: true }); if (b) b.disabled = false; }
   }
 
   async skipBroll() {
-    try { this.apply(await api('POST', `/api/plans/${this.planId}/skip`, { step: 'broll' }), true); } catch (e) { toast(e.message); }
+    try { this.apply(await api('POST', `/api/plans/${this.planId}/skip`, { step: 'broll' }), true); } catch (e) { toast(e.message, null, null, { error: true }); }
   }
 
   // ---- The voice page ----
@@ -1530,7 +2669,7 @@ export class PlanTab {
       settings.append(...this.songControls());
       left.append(settings);
       const est = this.estimate('voice');
-      make.append(left, this.goBox('voice', { yes: 'Make the song', line: `This makes your song in 2 versions, about ${n0(est.credits)} credits from your KIE balance. Pick the one you like in your project.` }));
+      make.append(left, this.goBox('voice', { yes: 'Make the song', line: billingMode() === 'in_house' ? `This makes your song in 2 versions, about ${priceText({ credits: est.credits }, 'in_house', '')}. Pick the one you like in your project.` : `This makes your song in 2 versions, about ${costText(est.credits)} from your KIE balance. Pick the one you like in your project.` }));
       out.push(make);
     } else if (this.account.eleven !== false) {
       const make = el('div', 'plan-make'); make.id = 'plan-make'; make.dataset.step = 'voice';
@@ -1574,7 +2713,10 @@ export class PlanTab {
       const drop = el('div', 'plan-mini-drop');
       drop.dataset.part = part.key;
       const have = uploads.get(part.key);
-      drop.append(el('span', 'key', part.key), el('span', '', have ? `Uploaded: ${have.name}` : 'Drop an MP3, WAV or M4A or'), btn('link-btn', have ? 'Replace' : 'choose one', () => input.click()));
+      // One sentence with the link inside it, so it wraps as one piece and never ends in a dangling "or" (F217).
+      const dropText = el('span', '', 'Drop an MP3, WAV or M4A here, or ');
+      dropText.append(btn('link-btn', 'choose a file', () => input.click()));
+      drop.append(el('span', 'key', part.key), ...(have ? [el('span', '', `Uploaded: ${have.name}`), btn('link-btn', 'Replace', () => input.click())] : [dropText]));
       drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('over'); });
       drop.addEventListener('dragleave', () => drop.classList.remove('over'));
       drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) this.uploadVoice(part.key, f, drop); });
@@ -1587,7 +2729,7 @@ export class PlanTab {
   voiceWords() {
     const v = this.view.plan.plan.voice;
     const g = this.group(v.kind === 'song' ? 'The lyrics' : 'The words to read');
-    for (const part of v.parts) { const r = el('div', 'plan-item'); r.append(el('span', 'key', part.key), el('p', '', part.text)); g.append(r); }
+    for (const part of v.parts) { const r = el('div', 'plan-item'); r.append(el('span', 'key', part.key), keep(el('p', '', part.text))); g.append(r); }
     return g;
   }
 
@@ -1613,13 +2755,18 @@ export class PlanTab {
       row.append(play);
     });
     if (this.voices?.error) {
+      // In house there is no key to fix (the voices are Rendr's): Try again asks for them once more, as the Create tab does.
+      const inHouse = billingMode() === 'in_house';
       const note = el('div', 'voice-error');
-      note.append(el('p', '', this.voices.error), btn('link', 'Open API keys', (e) => { e.stopPropagation(); this.closeMenus(); this.voices = null; document.dispatchEvent(new CustomEvent('cs:open-keys', { detail: { focus: 'elevenlabs' } })); }));
+      note.append(el('p', '', inHouse ? "The voices didn't load." : this.voices.error), btn('link-btn', inHouse ? 'Try again' : 'Open API keys', (e) => {
+        e.stopPropagation(); this.closeMenus(); this.voices = null;
+        if (inHouse) this.render(); else document.dispatchEvent(new CustomEvent('cs:open-keys', { detail: { focus: 'elevenlabs' } }));
+      }));
       voice.querySelector('.menu').append(note);
     }
     return [
       voice,
-      this.menuControl('Model', MODELS[s.model].label, VOICE_MODEL_KEYS.map((k) => ({ value: k, label: MODELS[k].label, hint: `up to ${MODELS[k].maxPrompt.toLocaleString('en-US')} characters` })), s.model, (v) => { s.model = v; this.render(); }),
+      this.menuControl('Model', MODELS[s.model].label, this.pickable(VOICE_MODEL_KEYS).map((k) => ({ value: k, label: MODELS[k].label, hint: `up to ${MODELS[k].maxPrompt.toLocaleString('en-US')} characters` })), s.model, (v) => { s.model = v; this.render(); }),
       this.menuControl('Speed', `${s.speed}x`, VOICE_SPEEDS.map((v) => ({ value: v, label: `${v}x` })), s.speed, (v) => { s.speed = v; this.render(); }),
     ];
   }
@@ -1627,12 +2774,12 @@ export class PlanTab {
   songControls() {
     const s = this.stepModels('voice');
     const style = el('div', 'control song-style');
-    const input = Object.assign(document.createElement('input'), { type: 'text', maxLength: 1000, placeholder: 'Style, for example slow gospel, piano', value: s.style });
+    const input = Object.assign(document.createElement('input'), { type: 'text', maxLength: 1000, placeholder: 'slow gospel, piano', value: s.style });
     input.setAttribute('aria-label', 'Song style');
     input.addEventListener('input', () => { s.style = input.value; });
-    style.append(input);
+    style.append(el('span', 'label', 'Style'), input);
     return [
-      this.menuControl('Model', MODELS[s.model].label, SONG_MODEL_KEYS.map((k) => ({ value: k, label: MODELS[k].label, hint: `${MODELS[k].price} credits · 2 versions` })), s.model, (v) => { s.model = v; this.render(); }),
+      this.menuControl('Model', MODELS[s.model].label, this.pickable(SONG_MODEL_KEYS).map((k) => ({ value: k, label: MODELS[k].label, hint: `${priceText({ credits: MODELS[k].price }, billingMode(), `${MODELS[k].price} credits`)} · 2 versions` })), s.model, (v) => { s.model = v; this.render(); }),
       style,
       this.menuControl('Voice', SINGER.find((x) => x.value === s.vocal).label, SINGER, s.vocal, (v) => { s.vocal = v; this.render(); }),
     ];
@@ -1643,9 +2790,7 @@ export class PlanTab {
     try {
       const { voices } = await api('GET', '/api/voices');
       this.voices = { list: voices };
-      const s = this.models.voice;
-      // No voice yet, or one that is not among theirs (a plan can name a voice that was since deleted): the first.
-      if (s && voices[0] && !voices.some((v) => v.id === s.voice_id)) { s.voice_id = voices[0].id; s.voice_name = voices[0].name; }
+      this.firstVoice(this.models.voice);
     } catch (e) { this.voices = { list: [], error: e.message }; }
     // The Voice page shows them, and so does the plan page's Auto mode box when it is on screen.
     if ((this.page === 'voice' || this.root.querySelector('#auto-box')) && !this.busy()) this.render();
@@ -1665,7 +2810,7 @@ export class PlanTab {
       else await this.xhr('POST', `/api/plans/${this.planId}/voice`, file, { 'Content-Type': type, 'X-Part': part, 'X-File-Name': encodeURIComponent(file.name) }, progress);
       toast(`${part} uploaded`);
       await this.refresh(true);
-    } catch (e) { toast(e.message); line.remove(); }
+    } catch (e) { toast(e.message, null, null, { error: true }); line.remove(); }
   }
 
   // Over 95 MB a voiceover or a reference ad goes up in 50 MB parts, the bin's scheme (edit.js sendParts): `base` is
@@ -1697,6 +2842,7 @@ export class PlanTab {
   }
 
   async xhr(method, url, payload, headers, onProgress) {
+    guardGuest();
     const token = await getToken();
     return new Promise((resolve, reject) => {
       const x = new XMLHttpRequest();
@@ -1741,6 +2887,8 @@ export class PlanTab {
       if (row.project) bar.append(btn('pill-btn ghost', 'Go to project', () => this.openProject()));
       bar.append(btn('pill-btn primary', 'Open in Video Editing', () => document.dispatchEvent(new CustomEvent('cs:open-edit', { detail: { id: edit.id } }))));
     } else if (last) {
+      const up = this.upscaleBox();
+      if (up) out.push(up);
       bar.append(el('span', 'ok', 'Your clips are ready.'), el('span', 'muted', 'Send them to Video Editing to cut your ad, or go to your project to download them or Regenerate any clip.'), el('span', 'spacer'));
       if (row.project) bar.append(btn('pill-btn ghost', 'Go to project', () => this.openProject()), this.editorButton('pill-btn primary'));
     } else {
@@ -1781,7 +2929,9 @@ export class PlanTab {
         g.append(grid('', chars.map((c) => {
           const saved = characters.some((x) => x.name === c.name && x.about === c.about);
           const t = tile(c.key);
-          const action = partial || t?.state !== 'success' ? null
+          // Before the step is done, a photo the person uploaded can be swapped for another.
+          const action = partial ? (t?.state === 'success' && t.model_key === PHOTO_MADE_WITH && !this.view.request ? this.photoButton(c, 'Change photo') : null)
+            : t?.state !== 'success' ? null
             : saved ? Object.assign(btn('pill-btn ghost small', 'Saved ✓'), { disabled: true })
               : btn('pill-btn ghost small', 'Save character', (e) => this.saveCharacter(c, e.currentTarget));
           return this.tile(t, `${c.key} ${c.name}`, c.about, action);
@@ -1828,7 +2978,13 @@ export class PlanTab {
           document.dispatchEvent(new CustomEvent('cs:open-tile', { detail: { tile: t, list } }));
         });
       }
-    } else m.append(el('span', 'state', !t ? 'Not made yet' : t.state === 'failed' ? 'This one failed' : t.state === 'success' ? 'Deleted after 30 days' : 'Being made…'));
+    } else {
+      m.append(el('span', 'state', !t ? 'Not made yet' : t.state === 'failed' ? 'This one failed' : t.state === 'success' ? 'Deleted after 30 days' : 'Being made…'));
+      // Why it failed, as the Dashboard tile says it (a KIE outage read as "This one failed" alone, 2026-11-26).
+      if (t?.state === 'failed' && t.fail_msg) { const why = el('span', 'why'); fillWhy(why, t.fail_msg); m.append(why); }
+      // A clip past 30 days can only be made again from its project, where the Dashboard offers Regenerate (F46).
+      if (t?.state === 'success' && this.view?.plan?.project) m.append(btn('pill-btn ghost small', 'Regenerate in your project', () => this.openProject()));
+    }
     const info = el('div', 'info');
     const words = el('div');
     words.append(el('b', '', title), document.createTextNode(' '), el('span', '', sub || ''));
@@ -1838,13 +2994,45 @@ export class PlanTab {
     return box;
   }
 
+  // Upload photo / Change photo for one character: a file picker, then the photo stands for that character. Or one of
+  // the person's own images from their Library, sent the same way.
+  photoButton(c, text) {
+    const wrap = el('span', 'plan-photo-btns');
+    wrap.append(btn('pill-btn ghost small', text, (e) => {
+      const b = e.currentTarget;
+      const input = Object.assign(document.createElement('input'), { type: 'file', accept: PHOTO_TYPES.join(',') });
+      input.addEventListener('change', () => { if (input.files[0]) this.uploadCastPhoto(c, input.files[0], b); });
+      input.click();
+    }), btn('pill-btn ghost small', 'Pick from your Library', (e) => { const b = e.currentTarget; this.libraryPhoto((f) => this.uploadCastPhoto(c, f, b)); }));
+    return wrap;
+  }
+
+  // "Pick from your Library" (web/image-picker.js): the picked image goes in through the same upload as a chosen file.
+  async libraryPhoto(send) {
+    const [t] = await pickImages();
+    if (!t) return;
+    try { await send(await fileFromTile(t)); } catch (e) { toast(e.message, null, null, { error: true }); }
+  }
+
+  async uploadCastPhoto(c, file, b) {
+    if (!PHOTO_TYPES.includes(file.type)) { toast('Use PNG, JPG or WEBP images'); return; }
+    if (file.size > PHOTO_MAX) { toast('Photos can be up to 20 MB'); return; }
+    const text = b.textContent;
+    b.disabled = true; b.textContent = 'Uploading…';
+    try {
+      const r = await api('POST', `/api/plans/${this.planId}/cast/photo`, file, { contentType: file.type, headers: { 'X-Key': c.key, 'X-File-Name': encodeURIComponent(file.name) } });
+      toast(r.cast_done ? 'Photo added. Your characters are ready' : `Photo added for ${c.name || c.key}`);
+      await this.refresh(true);
+    } catch (e) { toast(e.message, null, null, { error: true }); b.disabled = false; b.textContent = text; }
+  }
+
   async saveCharacter(c, b) {
     b.disabled = true;
     try {
       await api('POST', `/api/plans/${this.planId}/characters`, { key: c.key });
       toast(`${c.name} saved. Pick them on page 1 of your next plan`);
       await this.refresh(true);
-    } catch (e) { toast(e.message); b.disabled = false; }
+    } catch (e) { toast(e.message, null, null, { error: true }); b.disabled = false; }
   }
 
   // ---- Every page: Ask for changes, the status box, the connection line ----
@@ -1870,7 +3058,7 @@ export class PlanTab {
     try {
       await api('POST', `/api/plans/${this.planId}/requests`, body);
       this.$('plan-ask-modal').hidden = true;
-      toast(SENT_TOAST);
+      toast(sentNote());
       await this.refresh(true);
     } catch (e) { this.$('plan-ask-msg').textContent = e.message; }
   }
@@ -1878,34 +3066,108 @@ export class PlanTab {
   // The status box (Video Editing's, edit.js renderStatus): waiting with Cancel, or the AI's reason for turning it down.
   statusBox() { const s = el('div', 'edit-status plan-status'); s.hidden = true; return s; }
 
+  // The free ad's panel: the meter, where it stands, and the finished ad (PRD trial-growth-free-first-ad §9.10).
+  freePanel() {
+    const f = this.freeAd;
+    const wrap = el('div', 'plan-card free-panel');
+    wrap.id = 'free-panel';
+    if (!f) return wrap;
+    // In house (D-223) the panel names no credits, key or provider: a percent left, and "Make a new ad" for what's next.
+    const inHouse = billingMode() === 'in_house';
+    const T = inHouse ? FREE_TEXT_INHOUSE : FREE_TEXT;
+    const head = el('div', 'free-head');
+    head.append(el('strong', '', 'Your free ad'), el('span', 'spacer'), el('span', 'free-left', inHouse ? FREE_TEXT_INHOUSE.panelLeft(Math.max(0, Math.round((100 * f.left) / Math.max(1, f.cap)))) : `${f.left.toLocaleString('en-US')} of ${f.cap.toLocaleString('en-US')} free KIE credits left`));
+    const meter = el('div', `free-meter${f.low ? ' low' : ''}`);
+    meter.setAttribute('role', 'meter'); meter.setAttribute('aria-valuemin', '0'); meter.setAttribute('aria-valuemax', String(f.cap)); meter.setAttribute('aria-valuenow', String(f.used));
+    meter.setAttribute('aria-label', inHouse ? 'Free ad used' : 'Free KIE credits used');
+    const fill = el('i', ''); fill.style.width = `${Math.min(100, Math.round((100 * f.used) / Math.max(1, f.cap)))}%`;
+    meter.append(fill);
+    wrap.append(head, meter);
+    const keyBtn = inHouse
+      ? () => btn('pill-btn primary', FREE_TEXT_INHOUSE.newAd, () => document.dispatchEvent(new CustomEvent('cs:go', { detail: { hash: '#plan' } })))
+      : () => btn('pill-btn primary', 'Add my key', () => document.dispatchEvent(new CustomEvent('cs:open-keys', { detail: { focus: 'kie' } })));
+    const line = (text) => el('p', 'muted free-line', text);
+    if (f.left <= 0 || f.status === 'spent') wrap.append(line(`${T.used}.`), keyBtn());
+    else if (f.status === 'stopped' && f.stop_reason === 'trial_empty') wrap.append(line(`${T.trialEmpty}.`), keyBtn());
+    else if (f.status === 'failed') wrap.append(line(inHouse ? FREE_TEXT_INHOUSE.failed : 'Your free ad stopped. Add your own KIE key to keep going.'), keyBtn());
+    else if (f.low) wrap.append(line(`${T.low}.`));
+    if (f.status === 'stopped' && f.stop_reason && f.stop_reason !== 'trial_empty') wrap.append(line(`It stopped: ${f.stop_reason}`));
+    // Setup closes the moment the free video starts, so this panel, at the top of the page, is where the member learns it began (F37).
+    if (f.driver === 'studio' && ['writing', 'making', 'editing'].includes(f.status) && !f.ad?.video_url) wrap.append(line('Rendr is making your ad. It takes a few minutes. You can leave this page. Your ad shows up here.'));
+    if (f.ad?.video_url) {
+      const v = document.createElement('video');
+      v.src = f.ad.video_url; v.controls = true; v.playsInline = true; v.preload = 'metadata';
+      if (f.ad.poster_url) v.poster = f.ad.poster_url;
+      v.className = 'free-video';
+      const row = el('div', 'free-actions');
+      const dl = document.createElement('a'); dl.className = 'pill-btn primary'; dl.href = f.ad.download_url; dl.textContent = 'Download'; dl.setAttribute('download', '');
+      row.append(dl);
+      if (f.driver === 'studio' && f.renders < 5) {
+        row.append(btn('pill-btn ghost', 'Make the ad again', async () => {
+          try { await api('POST', '/api/free-ad/remake'); toast('Making your ad again with your newest clips.'); await this.refresh(true); } catch (e) { toast(e.message, null, null, { error: true }); }
+        }));
+      }
+      wrap.append(v, row);
+    } else if (f.ad && ['queued', 'rendering'].includes(f.ad.state)) wrap.append(line('Cutting your ad now. It takes a few minutes.'));
+    wrap.append(el('p', 'muted free-models', T.models));
+    return wrap;
+  }
+
   renderStatus() {
     if (!this.view) return;
     const { request, last_request: last } = this.view;
     const step = this.stepOf(this.page);
     for (const s of this.root.querySelectorAll('.plan-status')) {
-      if (request && request.step === step) {
+      const drawn = s.dataset.sig;
+      delete s.dataset.sig;
+      if (request && request.step === step && this.view.plan.kind === 'free' && this.freeAd?.driver === 'studio') {
+        s.hidden = false;
+        s.replaceChildren(el('strong', '', `Rendr is making your ad · ${timeAgo(request.created_at)}`), el('span', 'muted', 'You can leave this page. Your ad keeps going.'));
+      } else if (request && request.step === step) {
         s.hidden = false;
         // A step of an Auto mode run says so, and cancelling it stops the whole run, so the button says that (D-83).
         const run = this.runOf(request);
-        const head = [el('strong', '', `Waiting for your AI agent · ${ago(request.created_at)}`)];
-        if (run) head.push(el('span', 'muted', `Auto mode, step ${run.step_n} of ${run.steps.length}. ${this.auto ? 'The next step starts by itself.' : 'Auto mode is off now, so the run stops after this step.'}`));
+        // Once their agent has this request in hand (a watch handed it over, or it read it), the box says it is working
+        // on it instead of "waiting" (2026-12-05), unless it is waiting on the person's answers (R14). The time is when
+        // the request was made, said as such (R5).
+        const working = isPicked(request.id) && !agentState().asks;
+        // Whole lines, so each one is translated as a line (R23).
+        const asked = ago(request.created_at);
+        const now = asked === 'just now';
+        const title = working
+          ? (now ? 'Your AI agent is working on it · asked just now' : `Your AI agent is working on it · asked ${asked} ago`)
+          : (now ? 'Waiting for your AI agent · asked just now' : `Waiting for your AI agent · asked ${asked} ago`);
+        const head = [el('strong', '', title)];
+        if (run) head.push(el('span', 'muted', `Auto mode, step ${run.step_n} of ${run.steps.length}. ${this.auto || this.view.plan.kind === 'free' ? 'The next step starts by itself.' : 'Auto mode is off now, so the run stops after this step.'}`));
         // The one line every waiting box has (web/shared/waiting.js, D-86), after what is made so far when the step
         // is already under way.
-        s.replaceChildren(...head, ...this.waitLines(request).map((l) => el('span', 'muted', l)));
+        const lines = this.waitLines(request);
+        // Drawn again only when what it says changed, so a focused button keeps its focus and Copied stays (R20).
+        const sig = JSON.stringify([request.id, working, asked, run?.step_n, this.auto, lines, agentState(), offersChat(), this.view.plan.kind, this.freeAd?.driver]);
+        s.dataset.sig = sig;
+        if (drawn === sig) continue;
+        const focused = s.contains(document.activeElement) ? [...document.activeElement.classList].find((c) => c.startsWith('say-')) || (document.activeElement.textContent || '') : null;
+        s.replaceChildren(...head, ...lines.map((l) => el('span', 'muted', l)));
         // The questions their agent asked, while it waits on their answers in the AI chat (ask_user).
         const asks = asksList();
         if (asks) s.append(asks);
         const cancel = btn('pill-btn ghost', run ? 'Stop Auto mode' : 'Cancel request', async () => {
-          try { await api('POST', `/api/plan-requests/${request.id}/dismiss`, { reason: 'Cancelled' }); await this.refresh(true); } catch (e) { toast(e.message); }
+          try { await api('POST', `/api/plan-requests/${request.id}/dismiss`, { reason: 'Cancelled' }); await this.refresh(true); } catch (e) { toast(e.message, null, null, { error: true }); }
         });
-        s.append(sayRow(toast, cancel));
+        s.append(sayRow(request.id, cancel));
+        if (this.view.plan.kind === 'free' && this.freeAd?.driver === 'agent') {
+          s.append(btn('pill-btn ghost', 'Let Rendr make it instead', async () => {
+            try { await api('POST', '/api/free-ad/driver', { driver: 'studio' }); await this.refresh(true); } catch (e) { toast(e.message, null, null, { error: true }); }
+          }));
+        }
+        if (focused) [...s.getElementsByTagName('*')].find((b) => ['BUTTON', 'A'].includes(b.tagName) && (b.classList.contains(focused) || b.textContent === focused))?.focus();
       } else if (!request && last?.status === 'dismissed' && last.step === step && !OWN_REASONS.includes(last.dismiss_reason)) {
         s.hidden = false;
         s.replaceChildren(el('strong', '', 'Your AI agent turned down the last request'), el('span', 'muted', last.dismiss_reason || ''));
       } else s.hidden = true;
     }
     // The line beside the button says what the waiting box now says in full, so it steps aside while a request waits.
-    for (const c of this.root.querySelectorAll('.plan-conn-row')) c.hidden = Boolean(request && request.step === step);
+    for (const c of this.root.querySelectorAll('.plan-conn-row')) c.hidden = Boolean(request && request.step === step) && !this.noAi();
     this.scriptState();
     this.goState();
   }
@@ -1914,17 +3176,20 @@ export class PlanTab {
   // or what to type in the AI chat). Once the step's first tile shows up the agent is at work, so what is made so far
   // comes first, and while their AI is listening that count is all there is to say. A change request (it has a note)
   // redoes tiles that already exist, so it gets the one line alone.
+  // Once their agent has the request in hand, the head says it is working on it, so the lines under it only count
+  // (R15).
   waitLines(request) {
     // Questions waiting on them come before everything else (waitLine says so; asksList shows them).
     if (agentState().asks) return [waitLine()];
     const step = request.step;
     const total = stepItems(this.view.plan, step).length;
+    const picked = isPicked(request.id);
     if (!request.note && total && this.stepTiles(step).length) {
       const made = total - this.toDo(step).length;
-      const progress = made >= total ? 'Waiting for your AI agent to finish this step' : `Your AI agent is working on it · ${made} of ${total} made`;
-      return agentState().listening ? [progress] : [progress, waitLine()];
+      const progress = made >= total ? 'All made. Finishing the step.' : `${made} of ${total} made`;
+      return picked || agentState().listening ? [progress] : [progress, requestLine(request.id)];
     }
-    return [waitLine()];
+    return [picked ? PICKED_NOTE : requestLine(request.id)];
   }
 
   // Next to every request button: whether their AI is connected (null for the team and copies without the connector).
@@ -1934,12 +3199,13 @@ export class PlanTab {
       const s = el('span', 'plan-conn off');
       s.append('Your AI agent isn\'t connected yet. ', btn('link-btn', 'Connect it in Settings', () => document.dispatchEvent(new CustomEvent('cs:open-settings'))), ', then come back.');
       line.append(s);
-    } else line.append(el('span', 'plan-conn', `Your AI agent does this step. If it does not start, go to your AI chat and type: ${TELL_AGENT}`));
+    } else line.append(el('span', 'plan-conn', `Your AI agent does this step. If it does not start, go to your AI chat and type or paste: ${TELL_AGENT}`));
     return line;
   }
 
   // Any finished clip, voiceover or song in the plan: the things Send to Video Editing carries over.
-  hasClips() { return Object.values(this.view?.tiles || {}).some((t) => t?.state === 'success' && (t.kind === 'video' || t.kind === 'audio')); }
+  // A Hand-drawn Stories plan's drawings count too: they are its pictures.
+  hasClips() { return Object.values(this.view?.tiles || {}).some((t) => t?.state === 'success' && (t.kind === 'video' || t.kind === 'audio' || (t.kind === 'image' && stillsOnly(this.view.plan)))); }
 
   // Send to Video Editing: a new editing project named after the plan, with every finished clip and the voiceover or song
   // in its bin (the Dashboard's Open in editor, run from here). Go to project only opens the project.
@@ -1951,8 +3217,65 @@ export class PlanTab {
 
   openEditor(b) {
     const project = this.view?.plan.project;
-    // The plan's id goes along, so the editing project opens knowing its ad type, its hooks and its script.
-    if (project) document.dispatchEvent(new CustomEvent('cs:open-in-editor', { detail: { id: project.id, name: project.name, button: b, noDrafts: scenePlan(this.view.plan), planId: this.view.plan.id } }));
+    // The plan's id goes along, so the editing project opens knowing its ad type, its hooks and its script. A clip with a
+    // finished upscale goes in as the upscale only (dropUpscaled, PRD create-studio-upscale §9.10).
+    if (project) document.dispatchEvent(new CustomEvent('cs:open-in-editor', { detail: { id: project.id, name: project.name, button: b, noDrafts: scenePlan(this.view.plan), stills: stillsOnly(this.view.plan), planId: this.view.plan.id, dropUpscaled: true } }));
+  }
+
+  // "Upscale clips" above Send to Video Editing (PRD create-studio-upscale §9.10), only while some of the plan's clips
+  // are under 1080p (planView.upscale). The price is the server's own creditsPerTask over the clips' seconds. Nothing
+  // is made until the click; each upscale becomes its label's newest clip, so Send to Video Editing then takes it.
+  upscaleBox() {
+    const offer = this.view.upscale;
+    const n = offer?.labels?.length || 0;
+    if (!n) return null;
+    const offered = this.pickable(PLAN_UPSCALERS);
+    if (!offered.length) return null;
+    const pick = this.upscalePick ||= { model_key: offered[0], option: { ...MODELS[offered[0]].defaults } };
+    const m = MODELS[pick.model_key];
+    const box = el('div', 'plan-make plan-upscale'); box.id = 'plan-upscale';
+    const left = el('div');
+    left.append(el('div', 'count', 'Upscale clips'), el('div', 'plan-upscale-line', n === 1 ? '1 clip is under 1080p' : `${n} clips are under 1080p`));
+    const settings = el('div', 'settings');
+    settings.append(this.menuControl('Model', modelLabel(pick.model_key, billingMode()), offered.map((k) => ({ value: k, label: modelLabel(k, billingMode()) })), pick.model_key, (v) => {
+      this.upscalePick = { model_key: v, option: { ...MODELS[v].defaults } };
+      this.render();
+    }));
+    const seg = el('div', 'segmented');
+    for (const v of m.values) {
+      const b = btn(pick.option[m.option] === v ? 'on' : '', m.option === 'factor' ? `${v}x` : UPSCALE_RES[v], () => { pick.option = { [m.option]: v }; this.render(); });
+      b.dataset.value = v;
+      seg.append(b);
+    }
+    settings.append(seg);
+    left.append(settings, el('div', 'tip', 'Old film and found footage looks are made at 720p on purpose. Leave them as they are'));
+    const skipped = this.upscaleSkipped?.planId === this.planId ? this.upscaleSkipped.list : [];
+    for (const s of skipped) { const t = el('div', 'tip plan-upscale-skipped'); t.append(keep(el('span', '', s.label)), ': ', el('span', '', s.why)); left.append(t); }
+    const go = el('div', 'go');
+    const inHouse = billingMode() === 'in_house';
+    const credits = creditsPerTask(pick.model_key, { ...pick.option, duration: String(offer.seconds) });
+    // In house: each clip's quote, as the server stores it (worker/upscale.js planUpscaleQuote).
+    const rd = inHouse ? (offer.each || [offer.seconds]).reduce((sum, d) => sum + taskQuote({ modelKey: pick.model_key, settings: { ...pick.option, duration: String(d) }, provider: 'kie', basis: 'priced' }).list_rd, 0) : null;
+    const e = el('div', 'est', `About ${inHouse ? rdText(rd) : priceText({ credits }, billingMode(), costText(credits))}`);
+    e.id = 'upscale-clips-price';
+    if (!inHouse) e.append(el('small', '', 'from your KIE balance'));
+    const b = btn('pill-btn primary', n === 1 ? 'Upscale 1 clip' : `Upscale ${n} clips`, () => this.upscaleClips(b));
+    b.id = 'upscale-clips-go';
+    go.append(e, b);
+    box.append(left, go);
+    return box;
+  }
+
+  async upscaleClips(b) {
+    const { model_key, option } = this.upscalePick;
+    b.disabled = true;
+    try {
+      const r = await api('POST', `/api/plans/${this.planId}/upscale`, { model_key, settings: option });
+      this.upscaleSkipped = { planId: this.planId, list: r.skipped || [] };
+      // With nothing left to offer the box goes, so the reasons are said here instead.
+      if (r.skipped?.length && !r.plan?.upscale?.labels?.length) toast(r.skipped.map((s) => `${s.label}: ${s.why}`).join('. '));
+      this.apply(r.plan, true);
+    } catch (e) { toast(e.message, null, null, { error: true }); b.disabled = false; }
   }
 
   openProject() {
@@ -2033,7 +3356,7 @@ export class PlanTab {
     if (!folders.length) {
       const intro = el('div', 'swipe-start sf-intro');
       intro.append(el('h2', 'plan-title', 'Your Swipe Files'),
-        el('p', 'muted', 'Keep every winning ad you find in one place. Save an ad by its Meta Ads Library link or drop its video or image, swipe it for your brand whenever you are ready, and share a file with anyone by link.'));
+        el('p', 'muted', 'A Swipe File is a folder for winning ads. Make one first, then save ads into it by their link (Meta Ads Library, TikTok, Instagram, YouTube or Pinterest), or drop a video or image. Swipe any of them for your brand, or share the file by link.'));
       const go = btn('pill-btn primary', 'New file', () => this.folderModal()); go.id = 'sf-new-first';
       const row = el('div', 'sf-intro-go'); row.append(go);
       intro.append(row);
@@ -2044,7 +3367,7 @@ export class PlanTab {
     for (const f of folders) {
       const c = btn(`sf-folder${f.id === this.folderId ? ' on' : ''}`, '', () => this.pickFolder(f.id));
       c.dataset.id = f.id;
-      c.append(el('span', 'nm', f.name), el('span', 'n', String(f.count)));
+      c.append(keep(el('span', 'nm', f.name)), el('span', 'n', String(f.count)));
       if (f.shared) { const d = el('i', 'sh'); d.title = 'Shared'; c.append(d); }
       chips.append(c);
     }
@@ -2052,6 +3375,7 @@ export class PlanTab {
     add.id = 'sf-new';
     if (folders.length >= SWIPE_FILE_LIMITS.folders) { add.disabled = true; add.title = `You have ${SWIPE_FILE_LIMITS.folders} files. Delete one to add another.`; }
     chips.append(add);
+    if (folders.length >= SWIPE_FILE_LIMITS.folders) chips.append(el('p', 'muted sf-limit', `You have ${SWIPE_FILE_LIMITS.folders} files. Delete one to add another.`));
     const out = [chips];
     const v = this.openFolder;
     if (v) out.push(this.folderHead(v.folder), this.saveBox(v.folder), this.adGrid(v));
@@ -2061,7 +3385,7 @@ export class PlanTab {
   folderHead(f) {
     const head = el('div', 'sf-head');
     const t = el('div', 'sf-title');
-    const h = el('h2', 'plan-title', f.name); h.id = 'sf-name';
+    const h = keep(el('h2', 'plan-title', f.name)); h.id = 'sf-name';
     t.append(h, el('span', 'muted', plural(f.count, 'ad')));
     if (f.shared) t.append(el('span', 'sf-tag', f.with_affiliate ? 'Shared with your affiliate link' : 'Shared'));
     const share = btn('pill-btn ghost', f.shared ? 'Share link' : 'Share', () => this.shareModal(f)); share.id = 'sf-share';
@@ -2076,7 +3400,7 @@ export class PlanTab {
   // Save an ad to the open folder: its Ads Library link, or its video or image dropped or chosen (several at once).
   saveBox(f) {
     const box = el('div', 'sf-save'); box.id = 'sf-save';
-    const link = el('input', 'field'); link.id = 'sf-url'; link.type = 'url'; link.maxLength = 500; link.placeholder = 'Paste a Meta Ads Library link';
+    const link = el('input', 'field'); link.id = 'sf-url'; link.type = 'url'; link.maxLength = 500; link.placeholder = 'Paste the ad\'s link (Meta Ads Library, TikTok, Instagram, YouTube or Pinterest)';
     const save = btn('pill-btn primary', 'Save', () => this.saveLink(link.value)); save.id = 'sf-url-save';
     link.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); this.saveLink(link.value); } });
     const row = el('div', 'swipe-start-link'); row.append(link, save);
@@ -2089,7 +3413,7 @@ export class PlanTab {
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
     drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('over'); this.saveFiles([...e.dataTransfer.files]); });
     const status = el('p', 'muted sf-status'); status.id = 'sf-status'; status.hidden = true;
-    box.append(el('p', 'plan-label', `Save an ad to ${f.name}`), row, drop, input, status);
+    box.append(el('p', 'plan-label', `Save an ad to ${f.name}`), row, adsLibraryHelp(), drop, input, status);
     return box;
   }
 
@@ -2102,14 +3426,14 @@ export class PlanTab {
 
   async saveLink(url) {
     const link = String(url || '').trim();
-    if (!link) { toast('Paste the ad\'s Meta Ads Library link first'); this.$('sf-url')?.focus(); return; }
+    if (!link) { toast('Paste the ad\'s link first'); this.$('sf-url')?.focus(); return; }
     if (this.$('sf-save')?.classList.contains('busy')) return;
-    this.saving('Getting the ad from the Meta Ads Library. This takes up to a minute.');
+    this.saving('Getting the ad from its link. This takes up to a minute.');
     try {
       await api('POST', `/api/swipe-files/${this.folderId}/ads`, { url: link });
       toast('Saved');
       this.saving(''); await this.loadFiles(true);
-    } catch (e) { toast(e.message); this.saving(''); }
+    } catch (e) { toast(e.message, null, null, { error: true }); this.saving(''); }
   }
 
   async saveFiles(files) {
@@ -2121,14 +3445,14 @@ export class PlanTab {
       const type = REFERENCE_IMAGE_TYPES[ext] || REFERENCE_TYPES[ext] || '';
       if (!type) { toast('Save the ad as an MP4 or MOV video, or a PNG, JPG or WEBP image'); continue; }
       if (type.startsWith('image/') && file.size > SWIPE_FILE_LIMITS.imageBytes) { toast('Images can be up to 30 MB'); continue; }
-      if (file.size > SWIPE_FILE_LIMITS.videoBytes) { toast('Videos can be up to 1 GB'); continue; }
+      if (file.size > SWIPE_FILE_LIMITS.videoBytes) { toast(`Videos can be up to ${LIMITS.uploadCapText}`); continue; }
       const line = (p) => this.saving(`Saving ${file.name}${files.length > 1 ? ` (${saved + 1} of ${files.length})` : ''} · ${Math.round(p * 100)}%`);
       line(0);
       try {
         if (!type.startsWith('image/') && file.size > LIMITS.singleUploadBytes) await this.sendParts(`/api/swipe-files/${folder}/uploads`, { name: file.name, type, size: file.size }, file, line);
         else await this.xhr('POST', `/api/swipe-files/${folder}/ads`, file, { 'Content-Type': type, 'X-File-Name': encodeURIComponent(file.name) }, line);
         saved += 1;
-      } catch (e) { toast(e.message); break; }
+      } catch (e) { toast(e.message, null, null, { error: true }); break; }
     }
     this.saving('');
     if (saved) { toast(saved === 1 ? 'Saved' : `Saved ${saved} ads`); await this.loadFiles(true); }
@@ -2157,8 +3481,9 @@ export class PlanTab {
     c.append(head, m);
     if (copy.body) {
       const body = el('p', 'sf-body', copy.body);
-      body.title = 'Show all'; body.addEventListener('click', () => body.classList.toggle('open'));
+      body.addEventListener('click', () => body.classList.toggle('open'));
       c.append(body);
+      showMore(body);
     }
     let domain = '';
     try { domain = copy.link_url ? new URL(copy.link_url).hostname.replace(/^www\./, '') : ''; } catch {}
@@ -2166,7 +3491,7 @@ export class PlanTab {
       const ln = el('div', 'sf-link');
       const words = el('div', 'w');
       if (domain) words.append(el('div', 'dom', domain.toUpperCase()));
-      if (copy.title) words.append(el('div', 'ttl', copy.title));
+      if (copy.title) words.append(keep(el('div', 'ttl', copy.title)));
       ln.append(words);
       if (copy.cta) ln.append(el('span', 'cta', copy.cta));
       c.append(ln);
@@ -2174,7 +3499,7 @@ export class PlanTab {
     const foot = el('div', 'sf-card-go');
     const go = btn('pill-btn primary', 'Remake for your brand', () => this.swipeSaved(a, go)); go.dataset.act = 'swipe';
     foot.append(go);
-    if (a.source_url) { const l = Object.assign(el('a', 'link-btn', 'Ads Library'), { href: a.source_url, target: '_blank', rel: 'noopener' }); foot.append(l); }
+    if (a.source_url) { const l = Object.assign(el('a', 'link-btn', 'Open the original'), { href: a.source_url, target: '_blank', rel: 'noopener' }); foot.append(l); }
     foot.append(el('span', 'spacer'));
     const rm = btn('link-btn', 'Remove', () => this.removeSaved(a)); rm.dataset.act = 'remove';
     foot.append(rm);
@@ -2189,7 +3514,7 @@ export class PlanTab {
     try {
       const r = await api('POST', `/api/swipe-ads/${a.id}/swipe`);
       this.openPlan(r.plan_id, 'script');
-    } catch (e) { toast(e.message); b.disabled = false; b.textContent = 'Remake for your brand'; }
+    } catch (e) { toast(e.message, null, null, { error: true }); b.disabled = false; b.textContent = 'Remake for your brand'; }
   }
 
   // Remove and Delete wait out the toast, so Undo needs no route (as a deleted plan does).
@@ -2197,13 +3522,14 @@ export class PlanTab {
     this.hiddenAds.add(a.id);
     this.loadFiles(true);
     let undone = false;
-    const timer = setTimeout(async () => {
+    let timer;
+    const run = async () => {
       if (undone) return;
-      try { await api('POST', `/api/swipe-ads/${a.id}/remove`); } catch (e) { toast(e.message); }
+      try { await api('POST', `/api/swipe-ads/${a.id}/remove`); } catch (e) { toast(e.message, null, null, { error: true }); }
       this.hiddenAds.delete(a.id);
       if (this.filesOpen) this.loadFiles(true).catch(() => {});
-    }, 6500);
-    toast(`${adTitle(a)} removed`, 'Undo', () => { undone = true; clearTimeout(timer); this.hiddenAds.delete(a.id); this.loadFiles(true); });
+    };
+    toast(`${adTitle(a)} removed`, 'Undo', () => { undone = true; clearTimeout(timer); this.hiddenAds.delete(a.id); this.loadFiles(true); }, { onShow: () => { timer = setTimeout(run, 6500); } });
   }
 
   deleteFolder(f) {
@@ -2211,13 +3537,14 @@ export class PlanTab {
     if (this.folderId === f.id) this.folderId = null;
     this.loadFiles(true);
     let undone = false;
-    const timer = setTimeout(async () => {
+    let timer;
+    const run = async () => {
       if (undone) return;
-      try { await api('POST', `/api/swipe-files/${f.id}/delete`); } catch (e) { toast(e.message); }
+      try { await api('POST', `/api/swipe-files/${f.id}/delete`); } catch (e) { toast(e.message, null, null, { error: true }); }
       this.hiddenFolders.delete(f.id);
       if (this.filesOpen) this.loadFiles(true).catch(() => {});
-    }, 6500);
-    toast(`${f.name} deleted`, 'Undo', () => { undone = true; clearTimeout(timer); this.hiddenFolders.delete(f.id); this.folderId = f.id; this.loadFiles(true); });
+    };
+    toast(`${f.name} deleted`, 'Undo', () => { undone = true; clearTimeout(timer); this.hiddenFolders.delete(f.id); this.folderId = f.id; this.loadFiles(true); }, { onShow: () => { timer = setTimeout(run, 6500); } });
   }
 
   // A small dialog of our own: the form, closed by Cancel, Escape or a click outside it.
@@ -2286,7 +3613,7 @@ export class PlanTab {
     };
     const draw = () => {
       choices.replaceChildren(
-        choice('with', 'With your affiliate link', canEarn ? 'You earn on every payment from anyone who joins through it.' : 'Affiliate links come with a Create Studio membership.', !canEarn),
+        choice('with', 'With your affiliate link', canEarn ? `You earn ${COMMISSION_PERCENT}% of every payment, for life, from anyone who joins through it.` : 'Affiliate links come with a Rendr membership.', !canEarn),
         choice('without', 'Without your affiliate link', 'A plain link to the file.'),
       );
       linkRow.hidden = !folder.shared; stop.hidden = !folder.shared; go.hidden = folder.shared;
@@ -2299,7 +3626,7 @@ export class PlanTab {
     const actions = el('div', 'modal-actions');
     actions.append(stop, el('span', 'spacer'), btn('pill-btn ghost', 'Close', close), go);
     form.append(el('strong', '', `Share ${f.name}`),
-      el('p', '', 'Anyone with the link can watch the ads in this file. When they press Swipe on one, they start their free trial and that ad is waiting for them as a swipe.'),
+      el('p', '', 'Anyone with the link can watch the ads in this file. When they press Remake for your brand on one, they start a free trial and that ad is ready for them to remake.'),
       choices, linkRow, actions, msg);
     form.addEventListener('submit', (e) => { e.preventDefault(); share(); });
   }
@@ -2308,7 +3635,7 @@ export class PlanTab {
   async saveToFilesModal() {
     const planId = this.planId;
     let folders = [];
-    try { ({ items: folders } = await api('GET', '/api/swipe-files')); } catch (e) { toast(e.message); return; }
+    try { ({ items: folders } = await api('GET', '/api/swipe-files')); } catch (e) { toast(e.message, null, null, { error: true }); return; }
     const { form, close } = this.dialog(); form.id = 'sf-save-to-form';
     const sel = document.createElement('select'); sel.className = 'field'; sel.id = 'sf-save-to'; sel.setAttribute('aria-label', 'Swipe File');
     const option = (value, text) => { const o = document.createElement('option'); o.value = value; o.textContent = text; return o; };

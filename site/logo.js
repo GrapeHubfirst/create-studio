@@ -1,3 +1,4 @@
+import '/i18n.js';
 // The logo mark, defined once for every page and the favicon. Every mark on the site is <svg><use href="#mark"/></svg>,
 // so switching the logo is the one line below. 'bars' is three stacked platinum bars (DESIGN.md's placeholder, in use);
 // 's' is two offset chrome capsules forming an S (the alternative, defined but unused).

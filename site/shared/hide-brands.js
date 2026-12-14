@@ -35,7 +35,7 @@ export const LISTS = [
 ];
 
 // Pages that cannot be filtered because nothing in them can be marked as an example: closed while hiding.
-export const CLOSED = [/^\/api\/uploader$/];
+export const CLOSED = [/^\/api\/uploader$/, /^\/api\/meta-stats$/];
 
 // The saved time in this browser, or null (storage can be blocked).
 export function savedSince(storage = globalThis.localStorage) {

@@ -1,42 +1,27 @@
 // Liquid (DESIGN.md "Liquid", approved 2026-11-11): the moving parts of the look. liquid.css carries the styles; this
-// file adds the look switch (Midnight or Platinum, kept in this browser), the cursor, the two lacquer loops, the
-// sliding tab pill, the spring on settings and buttons, ratio shapes in the Ratio menu, the Dot wave loader on tiles
-// being made, Appearance in the account menu and the one-time "new look" note. Every part checks that its element is
-// on the page, so the same file serves the studio, the login, join and upload pages and the landing page.
+// file adds the cursor, the two lacquer loops, the sliding tab pill, the spring on settings and buttons, ratio shapes in
+// the Ratio menu and the Dot wave loader on tiles being made. Every part checks that its element is on the page, so the
+// same file serves the studio, the login, join and upload pages and the landing page. One look since 2026-12-08 (D-339):
+// the Midnight look, its switch, Appearance in the account menu and the one-time "new look" note are gone.
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const root = document.documentElement;
-// Platinum is the default (Christian, 2026-11-11); the key is written only when someone picks a look.
-const LOOK_KEY = 'cs-theme';
 const SHAPE = '/media/squircle.webp';
 
-/* ===== The look ===== */
-export function getLook() { return root.dataset.look === 'midnight' ? 'midnight' : 'platinum'; }
-export function setLook(look, { save = true } = {}) {
-  root.dataset.look = look === 'midnight' ? 'midnight' : 'platinum';
-  if (save) try { localStorage.setItem(LOOK_KEY, root.dataset.look); } catch {}
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = root.dataset.look === 'platinum' ? '#BFBFBF' : '#000000';
-  setCursor();
-  document.querySelectorAll('.lq-look').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.look === root.dataset.look)));
-}
-
-/* ===== Cursor: the faceted glossy arrow, chrome on Midnight and black on Platinum ===== */
+/* ===== Cursor: the faceted glossy arrow, in black chrome ===== */
 function setCursor() {
-  const dark = getLook() === 'platinum';
   const P = 'M5.6 5.1C4.4 4.6 3.6 5.6 4.1 6.8L12.4 27.6C13 29 14.8 28.9 15.2 27.4C16 24.4 16.9 21.4 19.6 20.1C22.6 18.7 26.5 17.9 28.2 16.9C29.6 16 29.3 14.3 27.8 13.8Z';
-  const top = dark ? ['#6A6A70', '#3A3A3F', '#232326'] : ['#FFFFFF', '#E6E7EA', '#B9BBC0'];
-  const low = dark ? ['#1C1C1F', '#060607', '#000000'] : ['#A9ABB0', '#6E7075', '#3E4045'];
+  const top = ['#6A6A70', '#3A3A3F', '#232326'];
+  const low = ['#1C1C1F', '#060607', '#000000'];
   const g3 = (id, c, x2, y2) => `<linearGradient id="${id}" x1="0" y1="0" x2="${x2}" y2="${y2}"><stop offset="0" stop-color="${c[0]}"/><stop offset=".55" stop-color="${c[1]}"/><stop offset="1" stop-color="${c[2]}"/></linearGradient>`;
-  const edge = dark ? 'stroke="#FFFFFF" stroke-opacity=".35"' : 'stroke="#1E1E21" stroke-opacity=".75"';
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 32 32"><defs>`
     + g3('t', top, '1', '.6') + g3('l', low, '.4', '1')
     + `<clipPath id="c"><path d="${P}"/></clipPath></defs>`
     + `<path d="${P}" transform="translate(.8 1.4)" fill="#000" fill-opacity=".3"/>`
     + `<g clip-path="url(#c)"><path d="${P}" fill="url(#l)"/><path d="M1 1H32V17.3L19.7 20L5.3 6.4L1 4.6Z" fill="url(#t)"/>`
-    + `<path d="M5.3 6.4L19.7 20" stroke="#fff" stroke-opacity="${dark ? '.12' : '.35'}" stroke-width=".6"/></g>`
-    + `<path d="${P}" fill="none" ${edge} stroke-width=".9"/>`
-    + `<path d="M6.2 5.6C11.5 7.5 19 10.3 26.6 13.4" fill="none" stroke="#fff" stroke-opacity="${dark ? '.85' : '1'}" stroke-width="1.1" stroke-linecap="round"/>`
-    + `<circle cx="27.4" cy="15.2" r=".9" fill="#fff" fill-opacity="${dark ? '.6' : '.9'}"/></svg>`;
+    + `<path d="M5.3 6.4L19.7 20" stroke="#fff" stroke-opacity=".12" stroke-width=".6"/></g>`
+    + `<path d="${P}" fill="none" stroke="#FFFFFF" stroke-opacity=".35" stroke-width=".9"/>`
+    + `<path d="M6.2 5.6C11.5 7.5 19 10.3 26.6 13.4" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.1" stroke-linecap="round"/>`
+    + `<circle cx="27.4" cy="15.2" r=".9" fill="#fff" fill-opacity=".6"/></svg>`;
   root.style.setProperty('--cur', `url("data:image/svg+xml,${encodeURIComponent(svg)}") 5 5, auto`);
 }
 
@@ -47,7 +32,7 @@ function addShapes() {
     const el = document.createElement('div');
     el.className = `lq-shape ${c}`; el.setAttribute('aria-hidden', 'true');
     el.style.setProperty('--m', `url("${SHAPE}")`);
-    el.innerHTML = `<div class="tint"></div><img src="${SHAPE}" alt=""><div class="shine"></div>`;
+    el.innerHTML = `<img src="${SHAPE}" alt=""><div class="shine"></div>`;
     document.body.prepend(el);
   }
   addEventListener('pointermove', (e) => {
@@ -73,9 +58,11 @@ function tabPill() {
   tabs.prepend(pill);
   let cur = null;
   const check = (animate) => {
-    const t = tabs.querySelector('.tab.active');
+    const t = tabs.querySelector('.tab-trigger.on') || [...tabs.children].find((c) => c.classList.contains('tab') && c.classList.contains('active'));
     if (!t || !t.offsetWidth) { if (cur) { pill.style.opacity = '0'; cur = null; } return; }
-    const L = t.offsetLeft, W = t.offsetWidth, curL = pill.offsetLeft, curW = pill.offsetWidth;
+    // Measured against the bar, not offsetLeft: a lit menu trigger sits inside its own positioned group, so its
+    // offsetLeft is 0 and the pill landed on Create (sweep, 2026-11-28).
+    const L = Math.round(t.getBoundingClientRect().left - tabs.getBoundingClientRect().left - tabs.clientLeft), W = t.offsetWidth, curL = pill.offsetLeft, curW = pill.offsetWidth;
     if (t === cur && curL === L && curW === W) return;
     const move = animate && cur && t !== cur && !reduce;
     cur = t;
@@ -97,7 +84,7 @@ function tabPill() {
   check(false);
 }
 
-/* ===== Spring: settings, buttons and the look cards squash and spring back when pressed ===== */
+/* ===== Spring: settings and buttons squash and spring back when pressed ===== */
 export function jelly(el, k = 1) {
   if (reduce || !el.animate) return;
   el.animate([{ scale: '1 1' }, { scale: `${1 - 0.1 * k} ${1 + 0.08 * k}`, offset: 0.22 }, { scale: `${1 + 0.07 * k} ${1 - 0.06 * k}`, offset: 0.48 },
@@ -107,7 +94,7 @@ function springs() {
   document.addEventListener('click', (e) => {
     const big = e.target.closest('.generate, .btn.plat, .pill-btn.primary');
     if (big && !big.disabled) return jelly(big, 1);
-    const small = e.target.closest('.control > button, .stepper button, .segmented button, .lq-look, .tab');
+    const small = e.target.closest('.control > button, .stepper button, .segmented button, .tab');
     if (small) jelly(small, 0.6);
   }, true);
 }
@@ -175,14 +162,16 @@ function dotWave() {
   const frame = (now) => {
     requestAnimationFrame(frame);
     if (now - last < 33 || document.hidden) return; last = now;
-    const tiles = [...document.querySelectorAll('.tile.pending')].filter((t) => t.offsetWidth);
+    // The Create tab's pending tiles, the Home chat's (web/home.js tileHtml; home.css fits the canvas to .hm-tile) and the
+    // viewer's loader while its picture or clip comes down (web/viewer.js; theme.css fits the canvas to .viewer-skel).
+    const tiles = [...document.querySelectorAll('.tile.pending, .hm-tile.pending, .viewer-skel')].filter((t) => t.offsetWidth);
     if (!tiles.length) return;
     // A tile is redrawn as its status changes, so its canvas is put back whenever it is missing.
     const cvs = tiles.map((t) => t.querySelector(':scope > .ld-gl') || t.insertBefore(Object.assign(document.createElement('canvas'), { className: 'ld-gl' }), t.firstChild));
     const rects = cvs.map((c) => c.getBoundingClientRect());
     const L0 = Math.min(...rects.map((r) => r.left)), T0 = Math.min(...rects.map((r) => r.top));
     const W0 = Math.max(...rects.map((r) => r.right)) - L0, H0 = Math.max(...rects.map((r) => r.bottom)) - T0;
-    const t = reduce ? 3 : now / 1000, ink = getLook() === 'platinum' ? 1 : 0;
+    const t = reduce ? 3 : now / 1000, ink = 1;
     cvs.forEach((cv, i) => {
       const r = rects[i]; if (r.bottom < 0 || r.top > innerHeight || !r.width) return;
       const k = Math.min(devicePixelRatio || 1, 1.25), w = Math.round(r.width * k), h = Math.round(r.height * k);
@@ -198,79 +187,15 @@ function dotWave() {
   requestAnimationFrame(frame);
 }
 
-/* ===== Appearance: two look cards, in the account menu and in the one-time note ===== */
-function looksHTML() {
-  return `<div class="lq-looks">
-    <button type="button" class="lq-look" data-look="midnight" aria-pressed="false"><span class="lq-mini m"><i></i><i></i><i></i></span><span>Midnight</span><small>Pure black, chrome</small></button>
-    <button type="button" class="lq-look" data-look="platinum" aria-pressed="false"><span class="lq-mini p"><i></i><i></i><i></i></span><span>Platinum</span><small>Ash grey, black</small></button></div>`;
-}
-// Captured on the way down: the account card stops clicks from bubbling out of it (app.js), so a bubbling listener never heard them.
-document.addEventListener('click', (e) => { const b = e.target.closest('.lq-look'); if (b) setLook(b.dataset.look); }, true);
-function appearanceInMenu() {
-  const rows = document.querySelector('#account-menu .rows');
-  if (!rows || rows.querySelector('.lq-appearance')) return;
-  const box = document.createElement('div');
-  box.className = 'lq-appearance';
-  box.innerHTML = `<span>Appearance</span>${looksHTML()}`;
-  rows.prepend(box);
-}
-
-// Shown once in each browser after the redesign: nothing about how the studio works changed, and here is where the
-// look is switched. For every account made before the redesign went live (and any browser app.html's forced sign-in
-// marked 'cs-returning'); a customer who joined after it never saw the old look. It waits until no setup screen or
-// tutorial is open. Opening /app?intro shows it again on demand (Christian, 2026-11-11).
-const INTRO_KEY = 'cs-liquid-intro';
-const REDESIGN_AT = 1794448189; // the same cut-off as app.html's forced sign-in
-async function intro() {
-  let seen = false, returning = false;
-  try { seen = localStorage.getItem(INTRO_KEY) === '1'; returning = localStorage.getItem('cs-returning') === '1'; } catch {}
-  if (new URLSearchParams(location.search).has('intro')) { seen = false; returning = true; history.replaceState(null, '', location.pathname + location.hash); }
-  if (seen || !document.getElementById('account-menu')) return;
-  if (!returning) {
-    try {
-      const { getUser } = await import('/auth.js');
-      const u = await getUser();
-      if (!u?.created_at || Date.parse(u.created_at) / 1000 >= REDESIGN_AT) return;
-    } catch { return; }
-  }
-  let tries = 0;
-  const wait = setInterval(() => {
-    tries++;
-    // The tutorial's box always sits in the page (tour.js hides it), so only a shown tutorial counts as busy.
-    const busy = document.querySelector('#setup:not([hidden]), .tour:not([hidden]), .modal-backdrop:not([hidden])');
-    const ready = document.getElementById('avatar')?.textContent.trim();
-    if (tries > 90) return clearInterval(wait);
-    if (busy || !ready) return;
-    clearInterval(wait);
-    const back = document.createElement('div');
-    back.className = 'modal-backdrop'; back.id = 'lq-intro';
-    back.innerHTML = `<div class="modal lq-intro" role="dialog" aria-modal="true" aria-labelledby="lq-intro-title">
-      <h2 id="lq-intro-title">Create Studio has a new look</h2>
-      <p>Same studio underneath. Every tab, tool and button works exactly the way it did, in the same place.</p>
-      <p>Pick the look you like. You can switch any time from the account menu, behind your initial at the top right.</p>
-      ${looksHTML()}
-      <div class="modal-actions"><button type="button" class="pill-btn primary" id="lq-intro-ok">Got it</button></div></div>`;
-    document.body.append(back);
-    setLook(getLook(), { save: false });
-    const close = () => {
-      try { localStorage.setItem(INTRO_KEY, '1'); } catch {}
-      back.remove();
-      pointToAvatar();
-    };
-    back.querySelector('#lq-intro-ok').addEventListener('click', close);
-    back.addEventListener('click', (e) => { if (e.target === back) close(); });
-    addEventListener('keydown', function esc(e) { if (e.key === 'Escape' && document.getElementById('lq-intro')) { close(); removeEventListener('keydown', esc); } });
-  }, 1000);
-}
-
-// After the note: a glowing dot starts in the middle of the screen, swoops up to the avatar (where Appearance lives),
-// circles it once and sinks in, and the avatar pulses. With reduced motion, only the pulse.
-function pointToAvatar() {
+// A glowing dot starts in the middle of the screen, swoops up to the avatar, circles it once and sinks in, and the
+// avatar pulses. With reduced motion, only the pulse. `onDone` runs once it has landed (a pop-up's ×
+// uses it to show its tip at the avatar, web/app.js).
+export function pointToAvatar(onDone) {
   const av = document.getElementById('avatar');
   if (!av) return;
   const pulse = () => { av.classList.add('lq-pulse'); setTimeout(() => av.classList.remove('lq-pulse'), 5800); };
   const r = av.getBoundingClientRect();
-  if (reduce || !r.width || !document.body.animate) return pulse();
+  if (reduce || !r.width || !document.body.animate) { pulse(); onDone?.(); return; }
   const ex = r.left + r.width / 2, ey = r.top + r.height / 2, R = r.width / 2 + 12;
   const sx = innerWidth / 2, sy = innerHeight / 2;
   const ax = ex - R, ay = ey; // where the swoop meets the circle: the avatar's left side
@@ -291,14 +216,23 @@ function pointToAvatar() {
   document.body.append(dot);
   const kf = pts.map(([x, y, s], i) => ({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${s})`, opacity: i === pts.length - 1 ? 0 : 1, offset: i < 37 ? (i / 36) * 0.55 : i < 65 ? 0.55 + ((i - 36) / 28) * 0.35 : 0.9 + ((i - 64) / 6) * 0.1 }));
   const anim = dot.animate(kf, { duration: 2200, easing: 'linear', fill: 'forwards' });
-  anim.onfinish = () => { dot.remove(); pulse(); };
+  anim.onfinish = () => { dot.remove(); pulse(); onDone?.(); };
 }
 
-setLook(getLook(), { save: false });
+/* ===== How focus arrived (round 7, W10): a text field draws no ring on a click and a thin neutral one on a tab =====
+   liquid.css reads html[data-nav]: "key" while the keyboard moves focus (Tab, the arrows), "pointer" after a click or a tap. */
+function focusWay() {
+  const set = (how) => { if (root.dataset.nav !== how) root.dataset.nav = how; };
+  // Inside a text field the arrow keys move the caret, not focus, so they never flip the page to the ring (round 7 skeptic:
+  // click the Video prompt, press ArrowLeft, and the neutral ring appeared on the field).
+  addEventListener('keydown', (e) => { const inText = e.target?.closest?.('[contenteditable="true"], textarea, input'); if (e.key === 'Tab' || (e.key.startsWith('Arrow') && !inText)) set('key'); }, true);
+  addEventListener('pointerdown', () => set('pointer'), true);
+}
+
+setCursor();
 addShapes();
+focusWay();
 tabPill();
 springs();
 ratioShapes();
 dotWave();
-appearanceInMenu();
-intro();

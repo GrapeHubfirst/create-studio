@@ -8,6 +8,7 @@ export class PromptEditor {
     Object.assign(this, { getRefs, onChange, onSubmit, onPasteFiles, onHoverMention });
     this.wrap = document.createElement('div');
     this.wrap.className = 'prompt-wrap';
+    this.wrap.setAttribute('translate', 'no');   // the prompt is the user's words (web/i18n.js never changes it)
     this.el = document.createElement('div');
     this.el.className = 'prompt';
     this.el.contentEditable = 'true';

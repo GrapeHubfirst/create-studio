@@ -2,11 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <script>try{var l=localStorage.getItem('cs-lang');if(l&&l!=='en'){var h=document.documentElement;h.lang=l;h.dataset.i18n='wait'}}catch(e){}</script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#BFBFBF">
-  <title>Create Studio</title>
+  <title>Rendr</title>
   <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <script>try { document.documentElement.dataset.look = localStorage.getItem('cs-theme') === 'midnight' ? 'midnight' : 'platinum'; } catch (e) { document.documentElement.dataset.look = 'platinum'; }</script>
   <script>(function () { try {
     var CUTOFF = 1794448189, KEY = 'cs-forced';
     if (localStorage.getItem(KEY) === String(CUTOFF)) return;
@@ -20,6 +20,10 @@
   } catch (e) {} })();</script>
   <link rel="stylesheet" href="/theme.css">
   <link rel="stylesheet" href="/liquid.css">
+  <link rel="stylesheet" href="/setup.css">
+  <link rel="stylesheet" href="/home.css">
+  <link rel="stylesheet" href="/repair-editor.css">
+  <link rel="stylesheet" href="/plans-box.css">
   <script src="/config.js"></script>
   <script type="module" src="/logo.js"></script>
   <script type="module" src="/liquid.js"></script>
@@ -28,53 +32,110 @@
   <div class="spot" aria-hidden="true"></div>
   <div class="grain" aria-hidden="true"></div>
   <div class="sub-banner" id="sub-banner" role="alert" hidden></div>
+  <!-- Usage billing (PRD inhouse-usage-billing §9.3, web/usage-tab.js): an in-house account's tab that didn't go through,
+       with Pay now on the saved card and Use another card. Own-keys accounts never see it. -->
+  <div class="sub-banner usage-banner" id="usage-banner" role="alert" hidden></div>
+  <!-- Payment disputes (PRD inhouse-chargebacks §9.6, web/dispute.js): an in-house account paused by a dispute, shown
+       in place of the tab banner, with "I dropped my dispute". Own-keys accounts never see it. -->
+  <div class="sub-banner usage-banner" id="dispute-banner" role="alert" hidden></div>
+  <!-- Going live (PRD inhouse-go-live §9.5, web/go-live.js): an own-keys account owner's dated banner once in-house
+       billing is live, with Switch now. In-house accounts and team members never see it. -->
+  <div class="sub-banner usage-banner" id="switch-banner" role="status" hidden></div>
+  <!-- A plan that stopped paying (PRD create-studio-switch-to-starter): Reinstate my plan and Switch, one click on the
+       saved card, drawn by app.js from /api/me account.billing.ended. -->
+  <div class="sub-banner sub-choices" id="sub-choices" hidden></div>
+  <!-- The affiliate offer (PRD trial-growth-affiliate-push §9.2): customers on an active or trial plan, hidden while the
+       banner above shows, and for the rest of the day after the × (localStorage cs-earn-strip). -->
+  <div class="sub-banner earn-strip" id="earn-strip" hidden>
+    <span class="es-text"><b id="earn-strip-rate">Get paid 35% of every payment, for life.</b> Bring 3 people and what they pay covers your plan. <small>Bring 5 and it covers Pro. As long as they stay.</small></span>
+    <button type="button" class="pill-btn primary es-copy" id="earn-strip-copy">Copy my link</button>
+    <button type="button" class="link-btn es-bounty" id="earn-strip-bounty">$250 per YouTuber</button>
+    <button type="button" class="es-x" id="earn-strip-x" aria-label="Hide for today" title="Hide for today">×</button>
+  </div>
   <header class="topbar">
-    <a class="logo" href="#image" aria-label="Create Studio"><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg><span class="word wide">Create Studio</span></a>
+    <a class="logo" href="#image" aria-label="Rendr"><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg><span class="word wide">Rendr</span></a>
     <nav class="tabs" aria-label="Sections">
-      <button class="tab" data-tab="image">Image</button>
-      <button class="tab" data-tab="video">Video</button>
-      <button class="tab" data-tab="audio">Audio</button>
+      <button class="tab" data-tab="home">Home</button>
+      <!-- Christian picked the grouped top bar (B) on 2026-11-28: Create and Ads open a menu, the rest stay as tabs.
+           Every page keeps its own .tab button (inside a menu or not), so setTab and everything that finds a tab is unchanged. -->
+      <div class="tab-group" data-group="create">
+        <button class="tab-trigger" type="button" data-group="create" aria-haspopup="true" aria-expanded="false"><span class="tg-name">Create</span><span class="tg-cur"></span><svg class="tg-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="nav-menu" hidden>
+          <div class="nav-row"><button class="tab" data-tab="image">Image</button><span class="nav-desc">Make images</span></div>
+          <div class="nav-row"><button class="tab" data-tab="video">Video</button><span class="nav-desc">Make clips</span></div>
+          <div class="nav-row"><button class="tab" data-tab="audio">Audio</button><span class="nav-desc">Songs and voiceovers</span></div>
+          <div class="nav-row"><button class="tab" data-tab="clean">Clean</button><span class="nav-desc">Strip hidden AI tags from any file</span></div>
+          <div class="nav-row"><button class="tab" data-tab="upscale">Upscale</button><span class="nav-desc">A sharper, bigger copy of any image or clip</span></div>
+        </div>
+      </div>
+      <div class="tab-group" data-group="ads">
+        <button class="tab-trigger" type="button" data-group="ads" aria-haspopup="true" aria-expanded="false"><span class="tg-name">Ads</span><span class="tg-cur"></span><svg class="tg-chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="nav-menu" hidden>
+          <div class="nav-row"><button class="tab" data-tab="plan" id="tab-plan" hidden>Plan</button><span class="nav-desc">Script to finished clips, step by step</span></div>
+          <div class="nav-row"><button class="tab" data-tab="ugc" id="tab-ugc" hidden>Realistic UGC</button><span class="nav-desc">A real UGC video, new face, your product</span></div>
+          <div class="nav-row"><button class="tab" data-tab="organic" id="tab-organic" hidden>Organic</button><span class="nav-desc">Short viral product videos</span></div>
+          <div class="nav-row"><button class="tab" data-tab="swipe" id="tab-swipe" hidden>Swipe</button><span class="nav-desc">Remake any winning ad</span></div>
+          <div class="nav-row"><button class="tab" data-tab="edit" id="tab-edit" hidden>Video Editing</button><span class="nav-desc">Captions, cuts and the finished ad</span></div>
+          <div class="nav-row"><button class="tab" data-tab="editor" id="tab-editor" hidden>Editor</button><span class="nav-desc">Mark a frame or a range of audio</span></div>
+          <div class="nav-row"><button class="tab" data-tab="uploader" id="tab-uploader" hidden>Ad Uploader</button><span class="nav-desc">Set your ads up in Meta as drafts</span></div>
+          <div class="nav-row"><button class="tab" data-tab="stats" id="tab-stats" hidden>Ad Stats</button><span class="nav-desc">Your winners and every metric from Meta</span></div>
+        </div>
+      </div>
       <button class="tab" data-tab="library">Library</button>
-      <button class="tab" data-tab="clean">Clean</button>
-      <button class="tab" data-tab="dashboard" id="tab-dashboard" hidden>Dashboard</button>
       <button class="tab" data-tab="brands" id="tab-brands" hidden>Brands</button>
-      <button class="tab" data-tab="swipe" id="tab-swipe" hidden>Swipe</button>
-      <button class="tab" data-tab="plan" id="tab-plan" hidden>Plan</button>
-      <button class="tab" data-tab="edit" id="tab-edit" hidden>Video Editing</button>
-      <button class="tab" data-tab="uploader" id="tab-uploader" hidden>Ad Uploader</button>
-      <button class="tab" data-tab="admin" id="tab-admin" hidden>Admin</button>
+      <button class="tab" data-tab="dashboard" id="tab-dashboard" hidden>Dashboard</button>
+      <!-- Settings is a page in the workspace (round 7, W11); its tab is the dock's item and the route, never shown in the bar. -->
+      <button class="tab" data-tab="settings" id="tab-settings" hidden>Settings</button>
+      <!-- Admin opens from the account menu; its tab stays for setTab but is never shown in the bar. -->
+      <button class="tab tab-admin-hidden" data-tab="admin" id="tab-admin" hidden>Admin</button>
+      <!-- Usage (web/usage.js) opens from the account menu, Settings and the dock, for in-house account owners only (web/dock-extra.js
+           shows it). Top up is the dock's wallet button: it opens Usage and scrolls to Add Rendr Dollars (web/shared/top-up.js); it is no tab of its own. -->
+      <button class="tab" data-tab="usage" id="tab-usage" hidden>Usage</button>
+      <button class="tab" data-tab="topup" id="tab-topup" hidden>Top up</button>
     </nav>
     <div class="top-right">
+      <!-- The Pronunciations window, one click away beside the AI status (Christian, 2026-12-02, D-174); the account
+           menu keeps its own line too. Its words shorten when the bar is tight (FIT_STEPS 'pron') and on a phone. -->
+      <!-- What an in-house member has (Christian, 2026-12-11): their Rendr Dollars and what is left before their card is charged,
+           beside the Pronunciation dictionary. Drawn by web/usage-tab.js drawTopMoney; opens the Usage tab. -->
+      <button class="top-money" id="top-money" type="button" hidden><span class="tm-part"><b id="top-money-balance"></b> balance</span><span class="tm-part"><b id="top-money-left"></b> left to spend</span></button>
+      <button class="pron-top plat" id="open-pronounce-top" type="button" aria-label="Pronunciation dictionary" hidden><span class="pron-top-long" aria-hidden="true">Pronunciation dictionary</span><span class="pron-top-short" aria-hidden="true">Pronunciations</span></button>
       <div class="listen" id="listen" role="status" tabindex="0" data-state="off" aria-label="Your AI is not listening" aria-describedby="listen-tip" hidden>
         <i aria-hidden="true"></i><span class="listen-long" id="listen-long" data-wide="Your AI is not listening" aria-hidden="true">Your AI is not listening</span><span class="listen-short" id="listen-short" data-wide="Not listening" aria-hidden="true">Not listening</span>
-        <div class="top-tip" id="listen-tip" role="tooltip"><strong id="listen-tip-title">Your AI is not listening</strong><span id="listen-tip-text">Type next in your AI chat, or click the button here. If nothing starts, in your AI chat type: check requests</span></div>
+        <div class="top-tip" id="listen-tip" role="tooltip"><strong id="listen-tip-title">Your AI is not listening</strong><span id="listen-tip-text">Type next in your AI chat, or click the button here. If nothing starts, in your AI chat type or paste: Check my Rendr requests</span></div>
       </div>
       <div class="auto" id="auto" hidden>
         <button class="auto-switch" id="auto-mode" type="button" role="switch" aria-checked="false" aria-label="Auto mode" aria-describedby="auto-tip"><span>Auto mode</span><span class="auto-track" aria-hidden="true"><i></i></span></button>
         <div class="top-tip" id="auto-tip" role="tooltip"><strong>Auto mode</strong><span>Every step after the plan is approved automatically. You say yes to the plan once, and your AI agent makes, checks and edits the rest. It works in the Plan tab and in your AI chat.</span></div>
       </div>
+      <a class="pill-btn primary guest-login" id="guest-login" href="/login" hidden>Log in</a>
       <div class="account">
-        <button class="avatar" id="avatar" aria-haspopup="dialog" aria-expanded="false" aria-label="Account"></button>
+        <button class="avatar" id="avatar" translate="no" aria-haspopup="dialog" aria-expanded="false" aria-label="Account"></button>
         <div class="acct" id="account-menu" role="dialog" aria-label="Your membership" hidden>
           <div class="card">
-            <div class="t"><span class="nm">Create Studio</span><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg></div>
+            <div class="t"><span class="nm">Rendr</span><svg class="mark" width="22" height="22" aria-hidden="true"><use href="#mark"/></svg></div>
             <span class="chip" aria-hidden="true"></span>
             <span class="plan-name" id="acct-plan" hidden></span>
-            <div class="b"><span class="nm who" id="who"></span><span class="since" id="member-since" hidden>Member since<b id="member-year"></b></span></div>
+            <div class="b"><span class="nm who" id="who" translate="no"></span><span class="since" id="member-since" hidden>Member since<b id="member-year"></b></span></div>
           </div>
           <div class="rows">
-            <div><span>KIE balance</span><b id="acct-kie">…</b></div>
+            <div id="acct-kie-row"><span>KIE balance</span><b id="acct-kie">…</b></div>
             <p class="acct-note" id="acct-kie-note" hidden></p>
             <div id="acct-openai-row" hidden><span id="acct-openai-label">OpenAI balance</span><b id="acct-openai">…</b></div>
             <p class="acct-note" id="acct-openai-note" hidden></p>
             <span class="sep" aria-hidden="true"></span>
+            <button id="open-affiliate" class="acct-earn" hidden><span>Earn 35% for life</span><span class="chev">›</span></button>
             <button id="acct-setup" hidden><span>Finish setup</span><span class="chev">›</span></button>
             <button id="acct-upgrade" hidden><span>Upgrade</span><span class="chev">›</span></button>
             <button id="set-openai" hidden><span>Update OpenAI balance</span><span class="chev">›</span></button>
+            <a href="/logs/">Generation logs</a>
             <button id="open-admin" hidden><span>Admin</span><span class="chev">›</span></button>
             <button id="open-keys" hidden><span>API keys</span><span class="chev">›</span></button>
+            <button id="open-team" hidden><span>Team</span><span class="chev">›</span></button>
+            <button id="open-usage" hidden><span>Usage</span><span class="chev">›</span></button>
+            <button id="open-billing-how" hidden><span>How does billing work?</span><span class="chev">›</span></button>
             <button id="open-settings" hidden><span>Settings</span><span class="chev">›</span></button>
-            <button id="open-affiliate" hidden><span>Affiliate</span><span class="chev">›</span></button>
+            <button id="open-pronounce"><span>Pronunciations</span><span class="chev">›</span></button>
             <button id="hide-brands" hidden><span>Hide brands</span><span class="chev">›</span></button>
             <button id="open-videos"><span>Tutorial videos</span><span class="chev">›</span></button>
             <button id="open-tutorial"><span>Show tutorial</span><span class="chev">›</span></button>
@@ -86,16 +147,16 @@
   </header>
   <main>
     <div class="phead" id="phead">
-      <div><h1 class="wide" id="ph-title"></h1><div class="meta" id="ph-meta"></div><div class="meta note" id="ph-note" hidden>Every download comes out with the AI tags removed.</div><div class="meta note" id="ph-note-skills" hidden>Your AI agent has trained prompt skills for realistic and animated ads.</div></div>
+      <div><span class="ws-mark" id="ws-mark" aria-hidden="true"></span><h1 class="wide" id="ph-title"></h1><div class="meta" id="ph-meta"></div><div class="meta note" id="ph-note" hidden>Every download comes out with the AI tags removed.</div></div>
       <div class="ph-right">
         <div class="ph-qotd"><div class="ph-quote-label">Quote of the day</div><div class="ph-quote" id="ph-quote"></div></div>
         <div class="ph-tools">
-          <button class="pill-btn ghost tut-btn" id="ph-tutorial" type="button" hidden><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Watch tutorial</button>
           <button class="pill-btn ghost clear-all" id="clear-all" type="button" hidden>Clear all</button>
           <div class="zoom" id="zoom" title="Tile size">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 7h14M8 12h8M11 17h2"/></svg>
             <input type="range" id="zoom-range" min="1" max="5" step="1" value="3" aria-label="Tile size">
           </div>
+          <button class="pill-btn ghost tut-btn" id="ph-tutorial" type="button" hidden><svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>Watch tutorial</button>
         </div>
       </div>
     </div>
@@ -116,8 +177,8 @@
           <div class="segmented" id="lib-order">
             <button data-order="new" class="on">Most recent</button><button data-order="old">Oldest</button>
           </div>
-          <button class="pill-btn ghost" id="lib-upload" type="button">Upload photos</button>
-          <input type="file" id="lib-file" multiple accept="image/png,image/jpeg,image/webp" hidden>
+          <button class="pill-btn ghost" id="lib-upload" type="button">Upload files</button>
+          <input type="file" id="lib-file" multiple accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,.png,.jpg,.jpeg,.webp,.mp4,.mov" hidden>
         </div>
       </div>
       <div class="grid" id="library-grid"></div>
@@ -132,6 +193,36 @@
       </div>
       <div class="clean-list" id="clean-list"></div>
     </section>
+    <section id="page-upscale" hidden>
+      <div class="clean-drop ups-drop" id="ups-drop">
+        <p id="ups-pick-line">Pick an image or a clip to upscale</p>
+        <div class="ups-picked" id="ups-picked" hidden></div>
+        <div class="ups-actions">
+          <button class="pill-btn primary" id="ups-library" type="button">Pick from your Library</button>
+          <button class="pill-btn ghost" id="ups-upload" type="button">Upload a file</button>
+        </div>
+        <input type="file" id="ups-file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,.mov" hidden>
+        <span class="clean-note">PNG, JPG or WEBP images, or MP4 and MOV clips up to 50 MB.</span>
+      </div>
+      <div class="plan-make ups-make" id="ups-make" hidden></div>
+      <div class="grid" id="ups-grid" aria-live="polite"></div>
+      <div class="sentinel" id="ups-sentinel"></div>
+      <div class="modal-backdrop" id="ups-pick-modal" hidden>
+        <div class="modal edit-picker">
+          <strong>Pick from your Library</strong>
+          <div class="segmented ups-pick-filter" id="ups-pick-filter">
+            <button type="button" data-f="all" class="on">All</button>
+            <button type="button" data-f="video">Videos</button>
+            <button type="button" data-f="image">Images</button>
+            <button type="button" data-f="ads">Finished ads</button>
+          </div>
+          <div class="pick-grid" id="ups-pick-grid"></div>
+          <button class="pill-btn ghost" id="ups-pick-more" type="button" hidden>Load more</button>
+          <div class="modal-actions"><button class="pill-btn ghost" id="ups-pick-cancel" type="button">Cancel</button></div>
+          <div class="msg" id="ups-pick-msg"></div>
+        </div>
+      </div>
+    </section>
     <section id="page-dashboard" hidden>
       <div id="dash-projects">
         <div class="library-bar"><span></span><div class="dash-tools"><button class="pill-btn ghost" id="dash-hide" hidden>Hide brands</button></div></div>
@@ -140,32 +231,209 @@
       </div>
       <div id="dash-project" hidden>
         <div class="library-bar">
-          <div class="dash-head"><button class="pill-btn ghost" id="dash-back">← All projects</button><h2 id="dash-title"></h2></div>
+          <div class="dash-head"><button class="pill-btn ghost" id="dash-back">← All projects</button><h2 id="dash-title" translate="no"></h2></div>
           <div class="dash-tools">
             <div class="segmented" id="dash-page">
               <button data-page="main" class="on">First versions</button><button data-page="redos">Regenerated</button>
             </div>
-            <button class="pill-btn ghost" id="dash-sort">Sort in order</button>
+            <button class="pill-btn ghost" id="dash-sort">Sort by name</button>
             <button class="pill-btn ghost" id="dash-select" aria-pressed="false">Select</button>
-            <button class="pill-btn ghost" id="dash-zip">Download zip</button>
-            <button class="pill-btn ghost" id="dash-edit">Open in editor</button>
+            <button class="pill-btn ghost" id="dash-zip">Download all clips</button>
+            <button class="pill-btn ghost" id="dash-edit">Open in Video Editing</button>
             <button class="pill-btn ghost danger" id="dash-delete">Delete project</button>
           </div>
+          <p class="edit-hint" id="dash-pick-hint" hidden>Pick the clips you want, then press Download or Open in Video Editing.</p>
         </div>
         <div class="grid" id="dash-grid"></div>
         <div class="empty-note" id="dash-grid-empty" hidden>Nothing here yet.</div>
       </div>
     </section>
+    <section id="page-home" hidden></section>
     <section id="page-brands" hidden></section>
+    <section id="page-organic" hidden></section>
+    <section id="page-ugc" hidden></section>
     <section id="page-swipe" hidden></section>
     <section id="page-plan" hidden></section>
     <section id="page-edit" hidden></section>
+    <section id="page-editor" hidden></section>
     <section id="page-uploader" hidden></section>
+    <section id="page-stats" hidden></section>
+    <section id="page-usage" hidden></section>
+    <!-- Settings, a page in the workspace like every feature (round 7, W11; Christian 12-10 7:20 pm: "make the Settings its own
+         page and not just this little pop-up"): one column of sections, the same ids and events the panel had. Opens from the
+         account menu, the dock and #settings through the Settings tab (setTab). In house there is no API keys section and no
+         provider balance: the plan and the Rendr Dollars only (his words, 7:25 pm). -->
+    <section id="page-settings" hidden>
+      <!-- Rebuilt (Christian, 2026-12-11: "a jumbled mess ... everything big, everything clear"; the anti-jumble rule, UI_RULES section 8):
+           six cards in the order he asked for, each with a body-size label, a big value and at most one button, in the Usage tab's
+           "What you can spend" card style: (1) Your plan, (2) Video encryption, (3) Rendr Dollars, (4) Auto refill, (5) Connect your AI,
+           (6) Connect Meta. No pricing breakdown here (the plan table is gone). What was on the page before and is not one of the six
+           (the subscription line, your charges, See your usage, API keys for own-keys accounts, Higgsfield) sits below them, quiet.
+           Same ids and events as before; the one black button is Change plan. -->
+      <form class="settings set-page set-cards" id="settings-form">
+        <div class="section set-sec set-card" id="settings-plan">
+          <h3>Your plan</h3>
+          <!-- The plan and Change plan (worker/switch.js): switching shows Keep Pro or Keep Scale (the member's own plan), a switch that failed shows Start Starter. -->
+          <div class="set-body" id="plan-row" hidden>
+            <div class="set-value" id="plan-name"></div>
+            <p class="set-line" id="plan-billing"></p>
+            <p class="set-line" id="plan-line"></p>
+            <div class="set-actions">
+              <button type="button" class="pill-btn primary" id="plan-change" hidden>Change plan</button>
+              <button type="button" class="pill-btn primary" id="plan-keep" hidden>Keep Pro</button>
+              <a class="pill-btn primary" id="plan-start" target="_blank" rel="noopener" hidden>Start Starter</a>
+            </div>
+          </div>
+          <!-- Resume (paused), Start Starter at half price (a Pro who took it on the way out), and Cancel plan (worker/retention.js). -->
+          <div class="sub-actions" id="sub-actions" hidden>
+            <button type="button" class="pill-btn" id="sub-resume" hidden>Resume now</button>
+            <a class="pill-btn" id="sub-starter" target="_blank" rel="noopener" hidden>Start Starter at half price</a>
+            <button type="button" class="link-btn sub-cancel" id="sub-cancel" hidden>Cancel plan</button>
+          </div>
+        </div>
+        <div class="section set-sec set-card" id="settings-privacy">
+          <h3 id="video-protection-label">Video encryption</h3>
+          <p class="set-line" id="video-protection-help">Locks your saved videos (not images) with your own key, so only you can open them.</p>
+          <button type="button" id="video-protection-switch" class="auto-switch" role="switch"
+            aria-labelledby="video-protection-label" aria-describedby="video-protection-help" aria-checked="false" disabled>
+            <span class="auto-track" aria-hidden="true"><i></i></span><span id="video-protection-value"></span>
+          </button>
+          <span id="video-protection-status" class="muted" role="status"></span>
+          <a href="/video-access/" id="video-protection-key" hidden>Your video key</a>
+          <a href="/encryption" class="us-how-link" target="_blank" rel="noopener">How video encryption works</a>
+        </div>
+        <!-- Rendr Dollars (web/usage-tab.js): the balance, big, and the way to add more. A past-due tab adds Pay my tab here. -->
+        <div class="section set-sec set-card" id="settings-billing" hidden>
+          <h3>Rendr Dollars</h3>
+          <div class="set-value" id="ub-balance"></div>
+          <p class="set-line" id="ub-line"></p>
+          <div class="set-actions"><button type="button" class="pill-btn" id="ub-add">Add Rendr Dollars</button></div>
+          <div class="sub-actions" id="ub-actions" hidden>
+            <button type="button" class="pill-btn primary" id="ub-pay">Pay my tab</button>
+            <button type="button" class="pill-btn ghost" id="ub-card">Use another card</button>
+          </div>
+        </div>
+        <div class="section set-sec set-card" id="settings-refill">
+          <h3>Auto refill</h3>
+          <div id="ub-refill"></div>
+        </div>
+        <div class="section set-sec set-card" id="settings-connect">
+          <h3>Connect your AI</h3>
+          <div class="set-value"><span class="set-state" id="claude-state"></span></div>
+          <p class="set-quiet" id="claude-quiet" hidden>Your AI hasn't used Rendr this week. If you just added it, start a new chat and paste the sentence below. If you removed it from your AI app, add it again with the steps below.</p>
+          <div class="set-actions"><button type="button" class="pill-btn" id="claude-toggle" aria-expanded="false" aria-controls="settings-asst-wrap">Connect your AI</button></div>
+          <div id="settings-asst-wrap" hidden>
+            <p class="set-line">Your AI makes your batches, carries out your Regenerate clicks and fetches your clips. Pick your app and follow the steps.</p>
+            <div id="settings-asst"></div>
+          </div>
+        </div>
+        <div class="section set-sec set-card" id="settings-meta" hidden>
+          <h3>Connect Meta</h3>
+          <div class="set-value"><span class="set-state" id="meta-state"></span></div>
+          <div class="set-actions"><button type="button" class="pill-btn" id="meta-btn">Connect Meta</button></div>
+        </div>
+        <!-- API keys (own-keys accounts; hidden in house like #open-keys, PRD inhouse-go-live section 9.5): the keys window opens from here too. -->
+        <div class="section set-sec set-card" id="settings-keys" hidden>
+          <h3>API keys</h3>
+          <p class="set-line">The keys Rendr uses to make your work. Rendr keeps them encrypted and shows only the last 4 characters.</p>
+          <div class="set-actions"><button type="button" class="pill-btn" id="settings-keys-open">Add or change keys</button></div>
+        </div>
+        <!-- Everything else, quiet: the subscription line, the charges and the way to the Usage tab. -->
+        <details class="section set-sec set-more" id="settings-more">
+          <summary>More about your plan and charges</summary>
+          <p class="set-line" id="sub-line"></p>
+          <div id="ub-more" hidden>
+            <button type="button" class="pill-btn" id="ub-usage">See your usage</button>
+            <details class="set-more"><summary>Your charges</summary>
+              <ul class="ub-charges" id="ub-charges"></ul>
+              <p class="muted" id="ub-empty">No charges yet.</p>
+            </details>
+          </div>
+        </details>
+        <details class="section set-sec set-more" id="settings-higgsfield">
+          <summary>Use your Higgsfield credits too <span class="muted">Optional</span></summary>
+          <p>Higgsfield has no key to paste here. Its plan credits only work through Higgsfield's own connector, so you add it to the same AI app, next to Rendr. Your AI agent then makes clips there and puts them on your Dashboard.</p>
+          <div id="settings-higgs"></div>
+        </details>
+      </form>
+    </section>
+    <!-- Video encryption walk-through (master, customer video keys): opened from the Settings page's switch. -->
+  <dialog class="modal settings privacy-walkthrough" id="privacy-walkthrough" aria-labelledby="privacy-start-title">
+    <div class="modal-head">
+      <ol class="plan-progress" id="privacy-progress">
+        <li class="s now" aria-current="step"><i aria-hidden="true"></i><span>Video encryption</span></li>
+        <li class="s"><i aria-hidden="true"></i><span>Recovery code</span></li>
+        <li class="s"><i aria-hidden="true"></i><span>Unlock edit</span></li>
+      </ol>
+      <button type="button" class="modal-x" id="privacy-close" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+    <section class="privacy-step">
+      <h2 id="privacy-start-title" tabindex="-1">Protect your saved videos</h2>
+      <p>Use a key you control to protect saved videos and private generation logs.</p>
+      <img class="privacy-example" data-example="switch" width="516" height="135" alt="The Video encryption switch in Settings" />
+      <div class="modal-actions"><button type="button" class="pill-btn primary" id="privacy-next">Next</button></div>
+    </section>
+    <section class="privacy-step" hidden>
+      <h2 id="privacy-recovery-title" tabindex="-1">Save your recovery code</h2>
+      <div id="privacy-new-key"></div>
+      <div id="privacy-existing-key" hidden>
+        <p>Your saved key will be used again. Keep your recovery code to restore it on another device.</p>
+        <div class="modal-actions">
+          <button type="button" class="pill-btn ghost" id="privacy-back">Back</button>
+          <button type="button" class="pill-btn primary" id="privacy-enable">Turn on video encryption</button>
+        </div>
+      </div>
+    </section>
+    <section class="privacy-step" hidden>
+      <h2 id="privacy-finish-title" tabindex="-1">Video encryption is on</h2>
+      <p>When a job needs encrypted clips, open its link and click <strong>Unlock this editing job</strong> once in your browser. This works from the studio or the MCP.</p>
+      <img class="privacy-example" data-example="unlock" width="520" height="260" alt="The Unlock this editing job button below the list of clips" />
+      <div class="modal-actions"><button type="button" class="pill-btn primary" id="privacy-done">Done</button></div>
+    </section>
+    <p class="msg" id="privacy-walkthrough-status" role="status"></p>
+  </dialog>
     <section id="page-admin" hidden>
       <div class="library-bar">
         <div class="segmented" id="admin-view">
-          <button data-view="people" class="on">People</button><button data-view="libraries">Libraries</button><button data-view="partners">Partners</button><button data-view="support" id="admin-support-btn">Support</button>
+          <button data-view="people" class="on">People</button><button data-view="libraries">Libraries</button><button data-view="partners">Partners</button><button data-view="support" id="admin-support-btn">Support</button><button data-view="video-calls">Video calls</button><button data-view="regenerate-clicks">Regenerate clicks</button><button data-view="money">Money</button><button data-view="disputes">Disputes</button><button data-view="wallets" id="admin-wallets-btn"></button>
         </div>
+      </div>
+      <div id="admin-money" hidden></div>
+      <div id="admin-disputes" hidden></div>
+      <div id="admin-wallets" hidden></div>
+      <div id="admin-regenerate-clicks" hidden>
+        <div class="library-bar">
+          <h2>Regenerate clicks</h2>
+          <button class="pill-btn ghost" id="regenerate-clicks-refresh" type="button">Refresh</button>
+        </div>
+        <div class="library-bar">
+          <span><span>Total clicks</span> <strong id="regenerate-clicks-total" translate="no">—</strong></span>
+          <span><span>Video clicks</span> <strong id="regenerate-clicks-video" translate="no">—</strong></span>
+          <span><span>Owner clicks</span> <strong id="regenerate-clicks-owner" translate="no">—</strong></span>
+          <span><span>Auto video redos</span> <strong id="regenerate-clicks-auto" translate="no">—</strong></span>
+        </div>
+        <p class="admin-msg" id="regenerate-clicks-msg" role="status"></p>
+        <div class="people-wrap">
+          <table class="people">
+            <caption>Latest 100 activities</caption>
+            <thead><tr><th>Time (UTC)</th><th>Clip type</th><th>Role</th><th>Source</th></tr></thead>
+            <tbody id="regenerate-clicks-rows"></tbody>
+          </table>
+        </div>
+      </div>
+      <div id="admin-video-calls" hidden>
+        <div class="library-bar">
+          <h2>Video calls</h2>
+          <button class="pill-btn ghost" id="video-calls-refresh" type="button">Refresh</button>
+        </div>
+        <p class="admin-msg" id="video-calls-msg" role="status"></p>
+        <div class="people-wrap">
+          <table class="people">
+            <thead><tr><th>Time (UTC)</th><th>Model</th><th>Provider</th></tr></thead>
+            <tbody id="video-calls-rows"></tbody>
+          </table>
+        </div>
+        <button class="pill-btn ghost" id="video-calls-more" type="button" hidden>Load more</button>
       </div>
       <div id="admin-libraries" hidden>
         <div id="admin-lib-list">
@@ -239,8 +507,8 @@
       </div>
       <div id="admin-partners" hidden>
         <p class="partners-rate" id="partners-rate"></p>
-        <div class="admin-msg" id="partners-msg"></div>
-        <h3>Affiliates (Whop pays them)</h3>
+        <details class="fold" id="affiliates-fold">
+        <summary><h3>Affiliates (Whop pays them)</h3></summary>
         <form class="invite" id="creator-form">
           <input class="field" id="creator-username" maxlength="41" placeholder="A creator's Whop username" required>
           <button class="pill-btn primary" type="submit">Add creator</button>
@@ -251,17 +519,27 @@
             <tbody id="affiliate-rows"></tbody>
           </table>
         </div>
+        </details>
         <h3>Hand-paid partners (you pay them)</h3>
+        <p class="partners-rate" id="partners-locked" hidden>Staging shares the live database, so payouts, partners and running costs can only be changed on the live site.</p>
         <form class="invite" id="handpaid-form">
           <input class="field" id="handpaid-name" maxlength="60" placeholder="Name" required>
           <input class="field" id="handpaid-code" maxlength="31" placeholder="Link code, like adam" required>
-          <input class="field" id="handpaid-rate" type="number" min="1" max="100" step="0.5" placeholder="Rate %" value="30">
+          <input class="field" id="handpaid-rate" type="number" min="1" max="100" step="0.5" placeholder="Rate %" value="35">
           <button class="pill-btn primary" type="submit">Add partner</button>
         </form>
         <div class="people-wrap">
           <table class="people">
-            <thead><tr><th>Partner</th><th>Rate</th><th>Paying customers</th><th>Paid this month</th><th>You owe this month</th><th>You owe in total</th><th>Link</th><th></th></tr></thead>
+            <thead><tr><th>Partner</th><th>Rate</th><th>Paying customers</th><th>Revenue this month</th><th>Earned last month</th><th>Earned this month</th><th>Earned in total</th><th>Paid so far</th><th>Still owed</th><th>Link</th><th></th></tr></thead>
             <tbody id="handpaid-rows"></tbody>
+          </table>
+        </div>
+        <h3>YouTuber bounties ($250, you pay them)</h3>
+        <p class="partners-rate" id="bounties-count"></p>
+        <div class="people-wrap">
+          <table class="people bounties-table">
+            <thead><tr><th>When</th><th>Member</th><th>Channel</th><th>Video</th><th>Status</th><th></th></tr></thead>
+            <tbody id="bounty-rows"></tbody>
           </table>
         </div>
       </div>
@@ -270,10 +548,11 @@
   <div class="composer" id="composer" hidden></div>
   <div class="modal-backdrop" id="regen-modal" hidden>
     <form class="modal" id="regen-form">
-      <strong>Regenerate <span id="regen-clip"></span></strong>
-      <p>Any changes? Leave this empty to run the same prompt again.</p>
+      <strong>Regenerate <span id="regen-clip" translate="no"></span></strong>
+      <p id="regen-help">Any changes? Leave this empty to run the same prompt again.</p>
       <textarea class="field area" id="regen-note" maxlength="2000" rows="4" placeholder="For example: have him look at the camera"></textarea>
-      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="regen-cancel">Cancel</button><button class="pill-btn primary" type="submit">Regenerate</button></div>
+      <p class="num" id="regen-price" hidden></p>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="regen-cancel">Close</button><button type="button" class="pill-btn ghost" id="regen-dismiss" hidden>Cancel request</button><button class="pill-btn primary" type="submit" id="regen-go">Regenerate</button></div>
       <div class="msg" id="regen-msg"></div>
     </form>
   </div>
@@ -286,7 +565,7 @@
       <div class="key-row">
         <div class="key-head"><label class="key-label" for="kie-key">KIE key</label><span class="muted" id="kie-last4"></span><button type="button" class="link-btn" data-remove="kie" hidden>Remove</button></div>
         <input class="field" id="kie-key" type="password" placeholder="Paste your KIE key" autocomplete="off">
-        <p class="hint">Required. Makes every video, image and song. <a href="/keys-guide.html#kie" target="_blank" rel="noopener">How to make it</a></p>
+        <p class="hint">Or use KIE. Makes every video, image and song. <a href="/keys-guide.html#kie" target="_blank" rel="noopener">How to make it</a></p>
       </div>
       <div class="key-row">
         <div class="key-head"><label class="key-label" for="openai-key">OpenAI key</label><span class="muted" id="openai-last4"></span><button type="button" class="link-btn" data-remove="openai" hidden>Remove</button></div>
@@ -302,8 +581,10 @@
         <div class="key-head"><span class="key-label">Higgsfield</span></div>
         <p class="hint">Optional. Higgsfield has no key to paste. To spend your Higgsfield credits, you connect it to your AI agent. <button type="button" class="link-btn" id="keys-higgs-how">Show me how</button></p>
       </div>
-      <div class="msg" id="keys-msg"></div>
-      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="keys-close">Close</button><button class="pill-btn primary" type="submit">Save keys</button></div>
+      <div class="modal-foot">
+        <div class="msg" id="keys-msg" role="status"></div>
+        <div class="modal-actions"><button type="button" class="pill-btn ghost" id="keys-close">Close</button><button class="pill-btn primary" type="submit">Save keys</button></div>
+      </div>
     </form>
   </div>
   <!-- Pasting over a saved key asks first (keys-form submit in app.js). -->
@@ -312,6 +593,84 @@
       <strong id="replace-title">Replace your key?</strong>
       <p id="replace-text"></p>
       <div class="modal-actions"><button type="button" class="pill-btn ghost" id="replace-cancel">Cancel</button><button type="button" class="pill-btn primary" id="replace-ok">Replace</button></div>
+    </div>
+  </div>
+  <!-- How billing works (r2 billing, Christian 2026-12-06: "make the billing terms obvious"; web/usage-tab.js askConsent):
+       an in-house member agrees once. It opens by itself the first time the studio opens after setup, again on every paid
+       click until they agree (the request is sent again once they do), and from the AI's link /app#billing-terms.
+       4 short lines and the full terms folded under them, from GET /api/billing/consent (web/shared/consent-text.js);
+       the small print is consentParts().small with its links; data-version is replaced by the version the answer names.
+       One big Yes, I agree and a small Not now. After Yes from the AI's link it says to go back to the chat. -->
+  <div class="modal-backdrop billing-top" id="consent-modal" data-version="2026-12-05g" hidden>
+    <div class="modal consent-modal bw-modal" role="alertdialog" aria-labelledby="consent-title" aria-describedby="consent-lines">
+      <strong id="consent-title">How billing works</strong>
+      <ul id="consent-lines" class="bw-lines"></ul>
+      <div class="bw-ask" id="consent-ask">
+        <p class="bw-terms"><a href="/terms.html#billing" target="_blank" rel="noopener" id="consent-terms">Read the full billing terms</a></p>
+        <details id="consent-details" class="consent-details"><summary id="consent-more">See every detail</summary><div id="consent-text" class="consent-text"></div></details>
+        <p class="bw-small" id="consent-small">By pressing Yes, I agree, you agree to be charged as described here, and to the <a href="/terms.html#billing" target="_blank" rel="noopener">Billing Terms</a> and <a href="/refunds.html#rendr-dollars" target="_blank" rel="noopener">Refund Policy</a>. If you dispute a charge with your bank instead of emailing us, your account is paused.</p>
+        <div class="bw-actions"><button type="button" class="pill-btn primary bw-yes" id="consent-ok">Yes, I agree</button><button type="button" class="bw-not" id="consent-cancel">Not now</button></div>
+        <div class="msg" id="consent-msg" role="status"></div>
+      </div>
+      <div class="bw-done" id="consent-done" hidden>
+        <p class="bw-done-line">You're set. Go back to your AI chat and say continue.</p>
+        <div class="modal-actions"><button type="button" class="pill-btn primary" id="consent-done-close">Got it</button></div>
+      </div>
+    </div>
+  </div>
+  <!-- Make ad's one confirm (r2 billing, Christian 2026-12-06: one yes and one charge for the whole ad): the whole ad's
+       price, that every step runs from this yes, how it is paid, and that a redo costs extra (web/usage-tab.js
+       confirmMakeAd, from web/plan.js makeAd). -->
+  <div class="modal-backdrop billing-top" id="makead-modal" hidden>
+    <div class="modal bw-modal" role="alertdialog" aria-labelledby="makead-title" aria-describedby="makead-text makead-pay">
+      <strong id="makead-title"></strong>
+      <ul class="bw-lines"><li id="makead-text"></li><li id="makead-pay"></li></ul>
+      <p class="bw-small" id="makead-note"></p>
+      <div class="bw-actions"><button type="button" class="pill-btn primary bw-yes" id="makead-ok"></button><button type="button" class="bw-not" id="makead-cancel">Cancel</button></div>
+    </div>
+  </div>
+  <!-- A charge that didn't go through (r2 billing, Christian 2026-12-06: every declined or failed charge shows in the app
+       at once): what happened and one button, Pay with another card, Confirm with your bank or Try again
+       (web/usage-tab.js billingRefused, from a refused request or GET /api/billing/alert). -->
+  <div class="modal-backdrop billing-top" id="refused-modal" hidden>
+    <div class="modal bw-modal" role="alertdialog" aria-labelledby="refused-title" aria-describedby="refused-text">
+      <strong id="refused-title"></strong>
+      <p id="refused-text"></p>
+      <div class="bw-actions"><button type="button" class="pill-btn primary bw-yes" id="refused-go"></button><button type="button" class="bw-not" id="refused-close">Close</button></div>
+    </div>
+  </div>
+  <!-- The switch to Rendr billing (PRD inhouse-go-live §9.5, web/go-live.js): three lines, then the agreement from
+       GET /api/billing/in-house. The box is never ticked for them, and Switch now waits for the tick. -->
+  <div class="modal-backdrop" id="switch-modal" hidden>
+    <div class="modal consent-modal" role="alertdialog" aria-labelledby="switch-title" aria-describedby="switch-lines switch-summary">
+      <strong id="switch-title">Switch to Rendr billing</strong>
+      <ul id="switch-lines" class="switch-lines">
+        <li>No keys and no wallets. You pay only for what you make, in Rendr Dollars (R$1 = $1), and you see the price on every button before you click.</li>
+        <li>Your plan stays at the price you pay today, with every perk you have now.</li>
+        <li>A clip that fails costs you nothing.</li>
+      </ul>
+      <p id="switch-summary" class="consent-summary"></p>
+      <details id="switch-details" class="consent-details"><summary id="switch-more">See how billing works</summary><div id="switch-text" class="consent-text"></div></details>
+      <label class="consent-check"><input type="checkbox" id="switch-box"> <span>I agree to be charged as described above, and to the <a href="/terms.html#billing" target="_blank" rel="noopener">Billing Terms</a> and <a href="/refunds.html#rendr-dollars" target="_blank" rel="noopener">Refund Policy</a>.</span></label>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="switch-cancel">Not now</button><button type="button" class="pill-btn primary" id="switch-ok" disabled>Switch now</button></div>
+    </div>
+  </div>
+  <!-- A tab that didn't go through: once per session when the app opens, beside the banner (web/usage-tab.js tabPopup). -->
+  <div class="modal-backdrop" id="tab-modal" hidden>
+    <div class="modal" role="alertdialog" aria-labelledby="tab-modal-title" aria-describedby="tab-modal-text">
+      <strong id="tab-modal-title">Your tab didn't go through</strong>
+      <p id="tab-modal-text"></p>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="tab-modal-later">Not now</button><button type="button" class="pill-btn ghost" id="tab-modal-card">Use another card</button><button type="button" class="pill-btn primary" id="tab-modal-pay"></button></div>
+    </div>
+  </div>
+  <!-- "How does billing work?" from the account menu, in-house owners only (web/usage-tab.js openBillingHow fills it
+       from GET /api/usage/how, worker/billing-how.js). -->
+  <div class="modal-backdrop billing-top" id="billing-how-modal" hidden>
+    <div class="modal billing-how" role="dialog" aria-modal="true" aria-labelledby="billing-how-title">
+      <strong id="billing-how-title">How does billing work?</strong>
+      <ol class="steps bh-list" id="billing-how-list"></ol>
+      <p><a class="link-btn" id="billing-how-terms" href="/terms.html#billing" target="_blank" rel="noopener">Read the full billing terms</a></p>
+      <div class="modal-actions"><button type="button" class="pill-btn primary" id="billing-how-close">Got it</button></div>
     </div>
   </div>
   <!-- Turning Auto mode on asks first, every time (the switch's click in app.js; D-84). Turning it off does not. -->
@@ -335,12 +694,14 @@
         <p class="of-then" id="of-then"></p>
         <button type="button" class="pill-btn primary of-go" id="of-go">Upgrade to Pro</button>
       </div>
+      <div class="of-more" id="of-more" hidden></div>
+      <p class="of-note" id="of-trial" hidden></p>
       <button type="button" class="link-btn of-alt" id="of-alt" aria-expanded="false" aria-controls="of-packs">No, I'd rather pay one time instead</button>
       <div class="of-packs" id="of-packs" hidden>
         <button type="button" class="pill-btn ghost of-pack" data-buy="pack20" aria-label="20 more ads for $10"><span>20 more ads</span><b>$10</b></button>
         <button type="button" class="pill-btn ghost of-pack" data-buy="pack50" aria-label="50 more ads for $20"><span>50 more ads</span><b>$20</b></button>
       </div>
-      <p class="of-note" id="of-note">Extra ads never expire. Your 40 come back on the 1st.</p>
+      <p class="of-note" id="of-note">Extra ads never expire.</p>
     </div>
   </div>
   <!-- Cancelling (Christian, 2026-11-17; worker/retention.js): "Are you sure?" with Pause, then one save offer at a time.
@@ -350,6 +711,7 @@
     <div class="modal cx-modal" role="dialog" aria-modal="true" aria-labelledby="cx-title" aria-describedby="cx-line">
       <strong id="cx-title"></strong>
       <p id="cx-line"></p>
+      <ul class="cx-points" id="cx-points" hidden></ul>
       <p class="cx-pause-line" id="cx-pause-line" hidden></p>
       <div class="cx-actions">
         <button type="button" class="pill-btn primary cx-stay" id="cx-stay"></button>
@@ -359,28 +721,121 @@
       <div class="msg" id="cx-msg" role="status"></div>
     </div>
   </div>
-  <!-- A customer's own Settings: subscription and connecting their AI assistant (their keys have their own window above). -->
-  <div class="modal-backdrop" id="settings-modal" hidden>
-    <form class="modal settings" id="settings-form">
-      <div class="modal-head"><strong>Settings</strong><button type="button" class="modal-x" id="settings-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
-      <p id="sub-line"></p>
-      <!-- Resume (paused), Start Starter at half price (a Pro who took it on the way out), and Cancel plan (worker/retention.js). -->
-      <div class="sub-actions" id="sub-actions" hidden>
-        <button type="button" class="pill-btn primary" id="sub-resume" hidden>Resume now</button>
-        <a class="pill-btn primary" id="sub-starter" target="_blank" rel="noopener" hidden>Start Starter at half price</a>
-        <button type="button" class="link-btn sub-cancel" id="sub-cancel" hidden>Cancel plan</button>
+  <!-- Change plan (PRD create-studio-switch-to-starter; worker/switch.js): the member's plan, tagged, and each plan below
+       it, drawn by app.js (drawPlanPicker). Picking a lower plan confirms, keeps theirs until the period paid for ends,
+       and the lower plan starts then on their card at its own price. -->
+  <div class="modal-backdrop" id="plan-modal" hidden>
+    <div class="modal cx-modal cp-modal" role="dialog" aria-modal="true" aria-labelledby="cp-title" aria-describedby="cp-line">
+      <strong id="cp-title">Change plan</strong>
+      <div class="cp-opts" id="cp-opts"></div>
+      <p id="cp-line" hidden></p>
+      <div class="cx-actions" id="cp-actions" hidden>
+        <button type="button" class="pill-btn ghost" id="cp-no">Keep Pro</button>
+        <button type="button" class="pill-btn primary cx-stay" id="cp-yes">Switch to Starter</button>
       </div>
-      <div class="section" id="settings-connect">
-        <h3>Connect your AI assistant <span class="muted" id="claude-state"></span></h3>
-        <p>Your assistant can make batches on your Dashboard, carry out your Regenerate clicks and fetch your clips. Add Create Studio in your own app:</p>
-        <div id="settings-asst"></div>
+      <div class="msg" id="cp-msg" role="status"></div>
+      <button type="button" class="pill-btn ghost cp-close" id="cp-close">Close</button>
+      <!-- A plan change that went through: a check, the plan, when it starts and Done, in the pop-up itself (Christian,
+           2026-12-05: the toast at the bottom went unseen). -->
+      <div class="cp-done" id="cp-done" role="status" hidden>
+        <span class="cp-done-check" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 20 20" fill="none"><path d="M4.5 10.5l3.6 3.6L15.5 6.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <strong id="cp-done-title"></strong>
+        <span class="cp-done-when" id="cp-done-when"></span>
+        <p id="cp-done-line"></p>
+        <button type="button" class="pill-btn primary cx-stay" id="cp-done-ok">Done</button>
       </div>
-      <div class="section" id="settings-higgsfield">
-        <h3>Use your Higgsfield credits too <span class="muted">Optional</span></h3>
-        <p>Higgsfield has no key to paste here. Its plan credits only work through Higgsfield's own connector, so you add it to the same AI app, next to Create Studio. Your AI agent then makes clips there and puts them on your Dashboard.</p>
-        <div id="settings-higgs"></div>
+    </div>
+  </div>
+  <!-- The trial window (home_chat_revamp 4.12, round 8 B4; web/plans-box.js): a guest from the landing box sees the three plans the
+       first time they would make, save, upload or spend anything. The plans are read from the landing page's Pricing block
+       (one source of prices) and each button is the plan's Whop checkout; the guest's message waits in this browser for after. -->
+  <div class="gp" id="guest-plans" data-plans role="dialog" aria-modal="true" aria-labelledby="gp-h" hidden>
+    <div class="gp-box">
+      <button type="button" class="gp-x" aria-label="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <h2 class="gp-h wide" id="gp-h">Start free to make this.</h2>
+      <p class="gp-sub">Pick a plan. Your first 3 days are free, and your message comes with you.</p>
+      <div class="gp-body"></div>
+    </div>
+  </div>
+  <!-- A cancelled trial's lock screen (PRD trial-growth-trial-cancel): over everything, no close. app.js draws it from
+       /api/me account.locked; Reinstate picks the trial up again, or once it is over starts the plan on the saved card. -->
+  <div class="modal-backdrop lock-backdrop" id="lock-modal" hidden>
+    <div class="modal cx-modal" role="dialog" aria-modal="true" aria-labelledby="lock-title" aria-describedby="lock-line">
+      <strong id="lock-title"></strong>
+      <p id="lock-line"></p>
+      <ul class="cx-points" id="lock-points" hidden></ul>
+      <div class="cx-actions">
+        <button type="button" class="pill-btn primary cx-stay" id="lock-yes"></button>
+        <button type="button" class="pill-btn lock-starter" id="lock-starter" hidden></button>
+        <button type="button" class="cx-leave" id="lock-no"></button>
       </div>
-      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="settings-close">Close</button></div>
+      <p class="cx-pause-line" id="lock-starter-line" hidden></p>
+      <div class="msg" id="lock-msg" role="status"></div>
+      <button type="button" class="cx-leave lock-out" id="lock-out">Sign out</button>
+    </div>
+  </div>
+  <!-- A customer's own Settings: subscription and connecting their AI (their keys have their own window above). -->
+  <!-- Team (PRD create-studio-team-seats §9.8, web/team.js), its own window from the Team row on the membership card
+       (Christian, 2026-12-03): the account owner only. Pro shows the seats, Add a seat and Remove a seat, the invite link,
+       invites not used yet and the members; Starter is pointed to Pro. Admin's invite and people pieces, so it looks the same. -->
+  <div class="modal-backdrop" id="team-modal" hidden>
+    <div class="modal settings" id="team-box">
+      <div class="modal-head"><strong>Team</strong><button type="button" class="modal-x" id="team-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+      <div class="section" id="team-section">
+        <p id="team-seats"></p>
+        <div class="sub-actions" id="team-starter" hidden>
+          <a class="pill-btn primary" id="team-upgrade" href="/app#upgrade">Upgrade</a>
+        </div>
+        <div class="sub-actions" id="team-seat-actions" hidden>
+          <button type="button" class="pill-btn ghost" id="team-add-seat">Add a seat, $10 a month</button>
+          <button type="button" class="pill-btn ghost" id="team-remove-seat" hidden>Remove a seat</button>
+        </div>
+        <p id="team-checkout" hidden>We could not take the $10 for this seat from the card on your plan. <a target="_blank" rel="noopener">Finish the seat on Whop</a>, with the account you use for Rendr.</p>
+        <div class="invite" id="team-invite" hidden>
+          <input class="field" id="team-invite-email" type="email" placeholder="Email (optional)" aria-label="Email (optional)">
+          <input class="field" id="team-invite-name" maxlength="60" placeholder="Who it's for (optional)" aria-label="Who it's for (optional)">
+          <button class="pill-btn primary" type="button" id="team-invite-go">Make invite link</button>
+          <p class="muted">We do not send this email. Send the link yourself. If you add an email, your teammate must log in with it.</p>
+        </div>
+        <div class="invite-link" id="team-invite-result" hidden>
+          <input class="field" id="team-invite-link" readonly aria-label="Invite link">
+          <button class="pill-btn ghost" id="team-invite-copy" type="button">Copy</button>
+          <p id="team-invite-note"></p>
+        </div>
+        <div class="msg" id="team-msg" role="status"></div>
+        <div class="invites-wrap" id="team-invites-wrap" hidden>
+          <h3>Invites not used yet</h3>
+          <div class="people-wrap">
+            <table class="people">
+              <thead><tr><th>For</th><th>Expires</th><th></th></tr></thead>
+              <tbody id="team-invite-rows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="invites-wrap" id="team-members-wrap" hidden>
+          <h3>Members</h3>
+          <div class="people-wrap">
+            <table class="people">
+              <thead><tr><th>Person</th><th>Spent this month</th><th>Monthly limit ($)</th><th></th></tr></thead>
+              <tbody id="team-member-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="team-close">Close</button></div>
+    </div>
+  </div>
+  <!-- Pronunciations (web/pronounce.js, worker/pronounce.js, D-155): a person's own words and how each is said. Every
+       voiceover they make reads these words respelled; the script and the captions keep the real spelling. -->
+  <div class="modal-backdrop" id="pronounce-modal" hidden>
+    <form class="modal settings" id="pronounce-form" novalidate>
+      <div class="modal-head"><strong>Pronunciations</strong><button type="button" class="modal-x" id="pronounce-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+      <p>AI voices say some words wrong. Add each word and how to say it, and every voiceover and talking clip you make says it that way. Your script and captions keep the real spelling.</p>
+      <p>Write it the way it sounds, with the loud part in capitals. For example, melatonin is mel-uh-TOH-nin.</p>
+      <div class="pron-list" id="pronounce-list"></div>
+      <button type="button" class="link-btn pron-add" id="pronounce-add">Add a word</button>
+      <div class="msg" id="pronounce-msg" role="status"></div>
+      <div class="modal-actions"><button type="button" class="pill-btn ghost" id="pronounce-close">Close</button><button class="pill-btn primary" type="submit" id="pronounce-save">Save words</button></div>
     </form>
   </div>
   <div class="modal-backdrop" id="skills-modal" hidden>
@@ -392,19 +847,48 @@
     </div>
   </div>
   <div class="modal-backdrop" id="affiliate-modal" hidden>
-    <div class="modal" role="dialog" aria-labelledby="affiliate-title">
-      <strong id="affiliate-title">Affiliate</strong>
-      <p id="affiliate-rate">Loading your link…</p>
-      <div class="invite-link"><input class="field" id="affiliate-link" readonly aria-label="Your affiliate link"><button class="pill-btn ghost" id="affiliate-copy" type="button">Copy</button></div>
-      <div class="rows affiliate-stats"><div><span>Paying customers</span><b id="affiliate-paying">…</b></div><div><span>Earned</span><b id="affiliate-earned">…</b></div></div>
+    <div class="modal earn-modal" role="dialog" aria-labelledby="affiliate-title">
+      <div class="modal-head"><strong class="wide earn-h" id="affiliate-title">Get paid 35% for life</strong><button type="button" class="modal-x" id="affiliate-x" aria-label="Close"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+      <p class="earn-sub" id="earn-sub">You get 35% of every payment from every person who joins with your link.</p>
+      <div class="earn-track" id="earn-meter" aria-live="polite">
+        <div class="et-count"><b id="et-have">…</b><span id="et-of">of 3</span></div>
+        <div class="et-label" id="et-label">people to cover your plan</div>
+        <div class="et-bar" id="earn-bar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="et-marks" aria-hidden="true"><span class="et-mark et-mark3"><b>3</b> Plan covered</span><span class="et-mark et-mark5"><b>5</b> Pro</span></div>
+        <div class="et-stats affiliate-stats"><div><b id="affiliate-paying">…</b><span>Paying customers</span></div><div><b id="affiliate-earned">…</b><span>Earned</span></div></div>
+      </div>
+      <div class="earn-link">
+        <input class="field" id="affiliate-link" readonly aria-label="Your affiliate link">
+        <button class="pill-btn primary earn-copy" id="affiliate-copy" type="button">Copy my link</button>
+      </div>
       <div class="msg" id="affiliate-msg"></div>
+      <div class="earn-fine"><p class="earn-small" id="affiliate-offer" hidden></p><p class="earn-small">Whop pays you 30 days after each payment.</p></div>
+      <div class="earn-bounty" id="earn-bounty">
+        <div id="bounty-intro">
+          <strong class="wide earn-h2">$250 for every YouTuber you bring.</strong>
+          <p>Know someone on YouTube with 3,000 subscribers or more, like Adam Griffin?</p>
+          <button type="button" class="pill-btn ghost" id="bounty-new">Send a YouTuber</button>
+          <details class="earn-rules"><summary>Rules</summary><ol class="bounty-rules" id="bounty-rules"></ol></details>
+        </div>
+        <form class="bounty-form" id="bounty-form" hidden>
+          <label>Their YouTube channel link<input class="field" id="bounty-channel" maxlength="300" placeholder="youtube.com/@name" required></label>
+          <label>How many subscribers?<input class="field" id="bounty-subs" inputmode="numeric" maxlength="15" placeholder="3,000 or more" required></label>
+          <label>Anything we should know?<input class="field" id="bounty-note" maxlength="500" placeholder="Optional"></label>
+          <div class="modal-actions"><button type="button" class="pill-btn ghost" id="bounty-back">Back</button><button type="submit" class="pill-btn primary">Send for review</button></div>
+        </form>
+        <form class="bounty-form" id="bounty-video-form" hidden>
+          <label>The YouTube video link<input class="field" id="bounty-video" maxlength="300" placeholder="youtube.com/watch?v=…" required></label>
+          <div class="modal-actions"><button type="button" class="pill-btn ghost" id="bounty-video-back">Back</button><button type="submit" class="pill-btn primary">Send the video</button></div>
+        </form>
+        <div class="bounty-list" id="bounty-list"></div>
+      </div>
       <div class="modal-actions"><button type="button" class="pill-btn ghost" id="affiliate-close">Close</button></div>
     </div>
   </div>
   <div class="modal-backdrop" id="openai-modal" hidden>
     <form class="modal" id="openai-form">
       <strong>OpenAI balance</strong>
-      <p>OpenAI doesn't share your balance with apps, so Create Studio counts it: the amount you enter here, minus what GPT images cost after this moment. Enter what platform.openai.com shows under Billing.</p>
+      <p>OpenAI doesn't share your balance with apps, so Rendr counts it: the amount you enter here, minus what GPT images cost after this moment. Enter what platform.openai.com shows under Billing.</p>
       <input class="field" id="openai-usd" type="number" min="0" step="0.01" placeholder="25.00" required>
       <div class="modal-actions"><button type="button" class="pill-btn ghost" id="openai-cancel">Cancel</button><button class="pill-btn primary" type="submit">Save</button></div>
       <div class="msg" id="openai-msg"></div>
@@ -414,5 +898,6 @@
   <div class="setup" id="setup" role="dialog" aria-modal="true" aria-labelledby="setup-title" hidden></div>
   <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp" multiple hidden>
   <script type="module" src="/app.js"></script>
+  <script type="module" src="/logs/studio-device.js"></script>
 </body>
 </html>

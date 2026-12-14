@@ -3,9 +3,17 @@
 // The Worker checks with these and the browser shows the same steps, defaults and estimates, so no Node-only APIs.
 // Every function that takes `row` takes the plans table row (§9.1): ad_type, make, speech, hooks, character_ids, the
 // step timestamps, and the saved plan JSON in `row.plan`.
-import { EDIT_STYLES, STYLE_ALIASES } from './edit-spec.js';
-import { MODELS, IMAGE_MODEL_KEYS, VIDEO_MODEL_KEYS, VOICE_MODEL_KEYS, SONG_MODEL_KEYS, SONG_MAX, CREDIT_USD, ELEVEN_USD_PER_CREDIT, OPENAI_REF_USD, creditsPerTask, creditsToUsd, estimateCredits, elevenCreditsFor, routeModel } from './models.js';
+import { EDIT_STYLES, STYLE_ALIASES, AD_RATIOS } from './edit-spec.js';
+import { MODELS, IMAGE_MODEL_KEYS, VIDEO_MODEL_KEYS, VOICE_MODEL_KEYS, SONG_MODEL_KEYS, SONG_MAX, CREDIT_USD, ELEVEN_USD_PER_CREDIT, OPENAI_REF_USD, creditsPerTask, creditsToUsd, estimateCredits, elevenCreditsFor, routeModel, pickProvider, taskCredits, usdText, creditsText, costText, allowedRatios } from './models.js';
+import { rdText, rdFromCost, estimateRd, chargeUsd, IN_HOUSE_ELEVEN_DISCOUNT } from './pricing.js';
 import { validateGenerate } from './validate.js';
+import { LANGS } from './i18n-core.js';
+import { FREE_MODELS, FREE_SHAPE, FREE_TEXT, isFree } from './free-ad.js';
+import { isOrganic, organicShape, OrganicError } from './organic-spec.js';
+
+export { isFree, isOrganic };
+// Plans whose script the AI writes and saves with the plan: a swipe, and a new member's free ad.
+export const writesScript = (row) => row?.kind === 'swipe' || isFree(row);
 
 export const PLAN_LIMITS = {
   nameChars: 80, briefChars: 4000, noteChars: 4000, angleChars: 600, avatarChars: 600, characters: 12, sets: 12, frames: 150, shots: 300, broll: 150,
@@ -15,7 +23,10 @@ export const PLAN_LIMITS = {
 };
 export const TALKING_TYPES = ['ugc', 'talking-head', 'authority', 'podcast', 'vsl'];
 // The types whose plan has a start frame for each shot. A drama left this list on 2026-11-14 (D-89): it has none.
-export const MANY_FRAME_TYPES = ['animation', 'singing'];
+export const MANY_FRAME_TYPES = ['animation', 'singing', '3d-explainer', 'hand-drawn'];
+// The types made of still pictures only (2026-11-30): a Hand-drawn Stories ad is drawn images that the edit zooms and
+// pans (the render spec's still move), never video clips, so its plan stops at the frames: no clips step.
+export const STILL_TYPES = ['hand-drawn'];
 
 // ---- A drama is made scene by scene (D-89) -------------------------------------------------------
 // One clip per scene of 10 to 15 seconds, made in one pass on Seedance 2.5 from the scene's character sheets and its
@@ -31,8 +42,52 @@ export const draftLabel = (key) => `${key} draft`;
 const STEP_COLUMN = { plan: 'plan_at', voice: 'voice_done_at', cast: 'cast_done_at', frames: 'frames_done_at', clips: 'clips_done_at', broll: 'broll_done_at' };
 const STEP_ORDER = Object.keys(STEP_COLUMN);
 const STEP_NAME = { plan: 'the plan', voice: 'the voice', cast: 'the characters', frames: 'the start frames', clips: 'the clips', broll: 'the B-roll clips' };
-// The picture shape each paid step makes: character sheets are wide, everything after is upright.
-const STEP_RATIO = { cast: '16:9', frames: '9:16', clips: '9:16', broll: '9:16' };
+// The picture shape each paid step makes: character sheets are wide, everything after is in the ad's shape (adRatio).
+const CAST_RATIO = '16:9';
+
+// ---- The ad's shape and length (2026-12-02, Christian's tasks "Let people pick the aspect ratio" and "Add a custom
+// duration slider") ----
+// Picked on page 1 and stored as plans.ratio and plans.target_seconds (migration 0050). 9:16 and no length (Auto) are
+// what every plan had before, so a plan that never touches them is made exactly as before.
+export { AD_RATIOS };
+// A free ad keeps its fixed shape (FREE_SHAPE), so it is always 9:16 with no length of its own.
+export const adRatio = (row) => (!isFree(row) && AD_RATIOS.includes(row?.ratio) ? row.ratio : '9:16');
+// How long a finished ad may be set to: 15 to 90 seconds for an ad, and an organic video's own 8 to 20.
+export const AD_SECONDS = { min: 15, max: 90, step: 5 };
+export const ORGANIC_SECONDS = { min: 8, max: 20, step: 1 };
+export const secondsRange = (row) => (isOrganic(row) ? ORGANIC_SECONDS : AD_SECONDS);
+// The length the person set, or null for Auto (the AI decides from the script, as before). A free ad and an image ad
+// have none.
+export function targetSeconds(row) {
+  const t = row?.target_seconds;
+  if (t == null || isFree(row) || imageSwipe(row)) return null;
+  const r = secondsRange(row);
+  return Number.isInteger(t) && t >= r.min && t <= r.max ? t : null;
+}
+// How far a plan's length may be from the length set: a fifth either way, and never less than 3 seconds.
+export const lengthWindow = (t) => { const d = Math.max(3, Math.round(t * 0.2)); return { lo: t - d, hi: t + d }; };
+// The shape a video model makes for this ad: the ad's own shape when the model has it; otherwise, for clips made from a
+// start frame, 'auto' (the clip takes the frame's shape) when the model has it; otherwise the nearest shape it makes,
+// which the edit then crops to the ad's shape. A drama's scenes have no start frame, so they never take 'auto'.
+const RATIO_VALUE = (r) => { const [w, h] = r.split(':').map(Number); return w / h; };
+export function videoRatio(modelKey, resolution, row) {
+  const want = adRatio(row);
+  const list = allowedRatios(modelKey, resolution);
+  if (!list.length || list.includes(want)) return want;
+  if (!scenePlan(row) && list.includes('auto')) return 'auto';
+  const fixed = list.filter((r) => r !== 'auto');
+  const off = (r) => Math.abs(Math.log(RATIO_VALUE(r) / RATIO_VALUE(want)));
+  return fixed.reduce((best, r) => (off(r) < off(best) ? r : best), fixed[0]);
+}
+// The line the Plan page shows when the picked video model can't make the ad's shape, or null when it can.
+export function ratioNote(modelKey, resolution, row) {
+  const want = adRatio(row);
+  const got = videoRatio(modelKey, resolution, row);
+  if (got === want || got === 'auto') return null;
+  const m = MODELS[modelKey];
+  const better = scenePlan(row) ? null : VIDEO_MODEL_KEYS.find((k) => k !== modelKey && allowedRatios(k, MODELS[k].defaults.resolution).includes(want));
+  return `${m?.label || modelKey} can't make ${want} clips, so these clips are made ${got} and your ad is cropped to ${want} when it is edited.${better ? ` Pick ${MODELS[better].label} to make them ${want}.` : ''}`;
+}
 
 const AD_TYPES = EDIT_STYLES.map((s) => s.id);
 
@@ -51,8 +106,17 @@ export function closestRatio(width, height) {
   const off = (r) => Math.abs(Math.log(SWIPE_RATIOS[r] / (w / h)));
   return Object.keys(SWIPE_RATIOS).reduce((best, r) => (off(r) < off(best) ? r : best), '4:5');
 }
-// The picture shape a step makes: an image swipe's frames are the finished ads, in the winner's shape.
-const stepRatio = (step, row) => (step === 'frames' && imageSwipe(row) && SWIPE_RATIOS[row.reference_ad.ratio] ? row.reference_ad.ratio : STEP_RATIO[step]);
+// The picture shape a step makes: character sheets are wide, an image swipe's frames are the finished ads in the
+// winner's shape, and everything else is in the ad's shape.
+const stepRatio = (step, row) => {
+  if (step === 'cast') return CAST_RATIO;
+  if (step === 'frames' && imageSwipe(row) && SWIPE_RATIOS[row.reference_ad.ratio]) return row.reference_ad.ratio;
+  return adRatio(row);
+};
+// The shape one item of the cast step is made in: a character sheet is wide (the rulebook's rule 8.1), and a drama's set
+// is a picture of the ad itself, so it takes the ad's shape (round 5, A10: the member picked 9:16 and the sets came out 16:9).
+export const isSetKey = (row, key) => (Array.isArray(row?.plan?.sets) ? row.plan.sets : []).some((s) => String(s?.key || '').toLowerCase() === String(key || '').toLowerCase());
+export const castItemRatio = (row, key) => (isSetKey(row, key) ? adRatio(row) : CAST_RATIO);
 // What a step is called in a sentence: an image swipe's frames are its image ads.
 export const stepName = (row, step) => (step === 'frames' && imageSwipe(row) ? 'the image ads' : STEP_NAME[step]);
 const adTypeOf = (row) => {
@@ -63,6 +127,8 @@ const adTypeOf = (row) => {
 // A drama plan saved before 2026-11-14 has a start frame for each shot and one clip per shot. It still opens and shows
 // everything it made, but no new step is made that way (worker/plans.js askStep): it is rewritten as scenes first.
 export const oldDrama = (row) => adTypeOf(row) === 'drama' && Array.isArray(row?.plan?.frames) && row.plan.frames.length > 0;
+// A plan whose pictures are its frames, with no clips step (STILL_TYPES).
+export const stillsOnly = (row) => STILL_TYPES.includes(adTypeOf(row));
 // A drama made scene by scene: every drama that is not one of those older plans, saved yet or not.
 export const scenePlan = (row) => adTypeOf(row) === 'drama' && !oldDrama(row);
 // The draft labels a step's scenes can have (only a scene plan's clips step has any).
@@ -71,26 +137,32 @@ export const draftLabels = (row, step) => (SCENE_DRAFTS && step === 'clips' && s
 // draft up to the final, which is 1080p (MODELS finalRes). At 720p and 480p a scene is one pass with no draft: a
 // 480p take followed by a new 720p take would be a second roll, not a draft (the owner, 2026-11-14).
 // SCENE_DRAFTS is the one switch: false makes every scene one pass at every resolution.
+// `makers` (which keys make the clips, as stepEstimate takes them): a draft is KIE's, so it is made only for the team
+// and for a member with a KIE key. In house the draft is refused (worker/jobs.js createJob), and each scene is one pass
+// at its resolution (r2 billing, 2026-12-06).
 export const SCENE_DRAFTS = true;
-export const draftsFirst = (row, settings) => SCENE_DRAFTS && scenePlan(row) && MODELS[SCENE_MODEL].finalRes.includes(settings?.resolution);
+const draftsOnKie = (makers) => !makers || (Boolean(makers.kie) && !makers.inhouse);
+export const draftsFirst = (row, settings, makers = null) => SCENE_DRAFTS && scenePlan(row) && MODELS[SCENE_MODEL].finalRes.includes(settings?.resolution) && draftsOnKie(makers);
 
 // ---- Defaults (§0 decisions 3 to 5) --------------------------------------------------------------
 
 // Seedance 2.5 when the characters talk on screen in a story (drama, or animation where the characters speak);
 // Omni for everything else.
 export function VIDEO_DEFAULT(row) {
+  if (isFree(row)) return { model_key: FREE_MODELS.video.model_key, settings: { aspect_ratio: '9:16', ...FREE_MODELS.video.settings } };
   const t = adTypeOf(row);
   // A plan with a clip longer than Omni makes (10 seconds) starts on Seedance 2.5 too, which goes to 30.
   const rows = [...(Array.isArray(row?.plan?.shots) ? row.plan.shots : []), ...(Array.isArray(row?.plan?.broll) ? row.plan.broll : [])];
   const long = rows.some((r) => Number(r?.seconds) > longestClip('gemini-omni-flash-1-1'));
   if (long || t === 'drama' || (t === 'animation' && row?.speech === 'characters')) {
-    return { model_key: 'seedance-2-5', settings: { aspect_ratio: '9:16', resolution: '720p' } };
+    return { model_key: 'seedance-2-5', settings: { aspect_ratio: videoRatio('seedance-2-5', '720p', row), resolution: '720p' } };
   }
-  return { model_key: 'gemini-omni-flash-1-1', settings: { aspect_ratio: '9:16', resolution: '1080p' } };
+  return { model_key: 'gemini-omni-flash-1-1', settings: { aspect_ratio: videoRatio('gemini-omni-flash-1-1', '1080p', row), resolution: '1080p' } };
 }
 
 // GPT Image 2 at Medium; without an OpenAI key it is the KIE twin (same name, no Fidelity), as routeModel decides.
 export function IMAGE_DEFAULT(step, hasOpenAI, row = null) {
+  if (isFree(row)) return { model_key: FREE_MODELS.image.model_key, settings: { aspect_ratio: stepRatio(step, row) || '9:16', ...FREE_MODELS.image.settings } };
   return { model_key: routeModel('gpt-image-2', hasOpenAI), settings: { aspect_ratio: stepRatio(step, row) || '9:16', resolution: '2K', quality: 'medium' } };
 }
 export const VOICE_DEFAULT = { model_key: 'eleven-v3', speed: '1' };
@@ -105,6 +177,9 @@ export const SONG_DEFAULT = { model_key: 'suno-v6' };
 // once saved, the plan decides both.
 export function planSteps(row) {
   const plan = row?.plan;
+  // An organic video (PRD create-studio-organic-tab): no voice step (its song is uploaded on the plan page, not made),
+  // no B-roll; cast only when a person recurs.
+  if (isOrganic(row)) return plan && !stepItems(row, 'cast').length ? ['plan', 'frames', 'clips'] : ['plan', 'cast', 'frames', 'clips'];
   // An image swipe: the plan, the characters when a person recurs, and the image ads (the frames step).
   if (imageSwipe(row)) return plan && stepItems(row, 'cast').length ? ['plan', 'cast', 'frames'] : ['plan', 'frames'];
   const brollAd = adTypeOf(row) === 'voiceover-broll';
@@ -113,8 +188,11 @@ export function planSteps(row) {
   if (plan ? stepItems(row, 'cast').length : !brollAd) steps.push('cast');
   // A drama made scene by scene has no start frames: its clips are made from the character sheets and the sets.
   if (!scenePlan(row)) steps.push('frames');
-  steps.push('clips');
+  // Hand-drawn Stories: the frames are the ad's pictures, laid straight into the edit, so there is no clips step.
+  if (!stillsOnly(row)) steps.push('clips');
   if (TALKING_TYPES.includes(adTypeOf(row)) && row?.make === 'talking_broll') steps.push('broll');
+  // Other (a format none of the types fit) has B-roll only when its plan has B-roll rows.
+  else if (adTypeOf(row) === 'other' && stepRows(row, 'broll').length) steps.push('broll');
   return steps;
 }
 
@@ -210,6 +288,7 @@ function readPlan(plan, row) {
   if (!['in_clip', 'voiceover', 'song'].includes(v.kind)) fail('The voice kind must be in_clip, voiceover or song');
   if (still && v.kind !== 'in_clip') fail('An image ad has no voice: send voice.kind "in_clip" with no parts');
   if (v.kind === 'in_clip' && Array.isArray(v.parts) && v.parts.length) fail('When people speak in their clips, the voice has no parts');
+  if (stillsOnly(row) && v.kind === 'in_clip') fail('A Hand-drawn Stories ad is drawn pictures under one storyteller, with no clips to speak in: send voice.kind "voiceover" with its words');
   const parts = rows(v.parts, 'voice parts', L.voiceParts, v.kind === 'in_clip' ? 0 : 1).map((p) => {
     if (!isVoiceKey(p.key, v.kind)) fail(`Voice part ${p.key} needs a key like ${v.kind === 'song' ? 'SONG or SONG-H1' : 'VO or VO-H1'}`);
     // A song part is one request to the song model, so it takes no more lyrics than the model does.
@@ -293,9 +372,12 @@ function readPlan(plan, row) {
     return {
       key: s.key, line: text(s.line, L.lineChars, `The line of ${s.key}`, 0), see: text(s.see, L.seeChars, `What we see in ${s.key}`),
       frame: frameOf(s, 'Shot'), seconds: seconds(s.seconds, `Shot ${s.key}`), talks: bool(s.talks, `Talks in shot ${s.key}`),
+      // An organic shot names its moment (hook, turn, demo, payoff, proof, cta); its line is the caption shown from it on.
+      ...(isOrganic(row) ? { beat: s.beat } : {}),
     };
   });
-  const brollAllowed = brollAd || row?.make === 'talking_broll';
+  // Other copies a winner that may cut away to B-roll, so its plan may have B-roll rows (none needed).
+  const brollAllowed = brollAd || row?.make === 'talking_broll' || type === 'other';
   const broll = rows(plan.broll, 'B-roll clips', L.broll, brollAd ? 1 : 0).map((b) => {
     if (!isBrollKey(b.key)) fail(`B-roll ${b.key} needs a key like B01 or H1`);
     return {
@@ -324,7 +406,57 @@ function readPlan(plan, row) {
     for (let h = 1; h <= hooks; h++) if (!openings.has(`H${h}`)) fail(`Hook ${h} needs its own opening shot, key H${h}`);
   }
 
+  checkLength(shots, broll, row, hooks);
+  if (isFree(row)) checkFreeShape({ voice, characters, sets, frames, shots, broll }, type);
+  if (isOrganic(row)) {
+    let songs;
+    try { songs = organicShape({ voice, sets, frames, shots, broll }, plan, hooks); } catch (e) { if (e instanceof OrganicError) fail(e.message); throw e; }
+    return { summary, voice, characters, sets, frames, shots, broll, songs };
+  }
   return { summary, voice, characters, sets, frames, shots, broll };
+}
+
+// How long each finished ad of a plan runs, one per hook, in plan order: its hook row (H1, H2...) plus every row that
+// is not a hook. The rows are the shots, or the B-roll rows when the plan has no shots (a voiceover with B-roll); a
+// talking ad's B-roll is laid over its talking shots, so it adds no time.
+const HOOK_ROW = /^H\d+$/;
+export function adLengths(plan, hooks = 1) {
+  const list = (a) => (Array.isArray(a) ? a : []);
+  const rows = list(plan?.shots).length ? list(plan.shots) : list(plan?.broll);
+  if (!rows.length) return [];
+  const secs = (r) => Number(r.seconds) || 0;
+  const body = rows.filter((r) => !HOOK_ROW.test(r.key)).reduce((t, r) => t + secs(r), 0);
+  const heads = rows.filter((r) => HOOK_ROW.test(r.key)).slice(0, Math.max(1, Number(hooks) || 1));
+  return heads.length ? heads.map((h) => ({ key: h.key, seconds: secs(h) + body })) : [{ key: null, seconds: body }];
+}
+
+// A plan with a length set on page 1 has every finished ad within lengthWindow of it.
+function checkLength(shots, broll, row, hooks) {
+  const t = targetSeconds(row);
+  if (t == null) return;
+  const { lo, hi } = lengthWindow(t);
+  for (const ad of adLengths({ shots, broll }, hooks)) {
+    if (ad.seconds >= lo && ad.seconds <= hi) continue;
+    const what = ad.key ? `With ${ad.key} the ad runs` : 'The ad runs';
+    fail(`The user set this ad to about ${t} seconds, so each finished ad runs ${lo} to ${hi} seconds. ${what} ${n(ad.seconds)} seconds: ${ad.seconds > hi ? 'cut or shorten rows (tighten the script if you must, and tell the user what you cut)' : 'add rows or make them longer'}`);
+  }
+}
+
+// The free ad's fixed shape (PRD trial-growth-free-first-ad §9.6, Christian, 2026-11-23): one UGC ad, one person
+// talking to the camera, F01 without the product and F02 holding it, S01 from F01 and S02 from F02, each up to 15
+// seconds and 30 in all, no B-roll.
+function checkFreeShape(p, type) {
+  const S = FREE_SHAPE;
+  if (type !== 'ugc') fail('Your free ad is a UGC ad: send ad_type ugc');
+  if (p.voice.kind !== 'in_clip') fail('In your free ad the person talks in their own clips: voice.kind is in_clip');
+  if (p.characters.length !== S.characters || p.sets.length) fail('Your free ad has exactly one person and no sets');
+  if (p.frames.length !== S.frames || p.frames[0].key !== 'F01' || p.frames[1].key !== 'F02') fail('Your free ad has exactly 2 frames: F01, the person without the product, then F02, the same person holding it');
+  if (p.frames[0].product_text) fail('F01 shows the person without the product, so product_text is false');
+  if (p.shots.length !== S.shots || p.shots[0].frame !== 'F01' || p.shots[1].frame !== 'F02') fail('Your free ad has exactly 2 shots: S01 from F01, then S02 from F02');
+  if (p.broll.length) fail('Your free ad has no B-roll');
+  const over = p.shots.find((s) => Number(s.seconds) > S.shotMax);
+  if (over) fail(`${over.key} is ${over.seconds} seconds. Each shot of your free ad is up to ${S.shotMax} seconds`);
+  if (p.shots.reduce((n, s) => n + Number(s.seconds), 0) > S.total) fail(`Your free ad is up to ${S.total} seconds in all`);
 }
 
 // Checks the plan the person's AI saves. `value` is the plan with only its known fields, text trimmed.
@@ -394,6 +526,8 @@ export function checkModels(step, models, row) {
   const key = models.model_key;
   const m = MODELS[key];
   if (step === 'voice') return voiceModels(models, row);
+  // A free ad runs only its two test models (PRD trial-growth-free-first-ad §9.6).
+  if (isFree(row) && key !== (step === 'cast' || step === 'frames' ? FREE_MODELS.image : FREE_MODELS.video).model_key) return no(FREE_TEXT.wrongModel);
   if (step === 'cast' || step === 'frames') {
     if (!m || m.kind !== 'image' || !IMAGE_MODEL_KEYS.includes(m.twinOf || key)) return no('Pick an image model');
     const settings = { ...asObject(models.settings), aspect_ratio: stepRatio(step, row) };
@@ -409,7 +543,7 @@ export function checkModels(step, models, row) {
     if (over) return no(`${over.key} is ${over.seconds} seconds and ${m.label} makes clips up to ${longestClip(key)} seconds. Pick a model that goes longer, such as Seedance 2.5 (30 seconds), or ask for a change to the plan`);
     // Each clip's length comes from its row (fitDuration), so the step keeps no duration of its own.
     const { duration, ...rest } = asObject(models.settings);
-    const settings = { ...rest, aspect_ratio: STEP_RATIO[step] };
+    const settings = { ...rest, aspect_ratio: videoRatio(key, rest.resolution, row) };
     const check = validateGenerate({
       kind: 'video', model_key: key, settings: { ...settings, duration: m.durations[0] }, prompt_raw: STAND_IN_PROMPT,
       batch_size: 1, reference_ids: [], start_ref_id: STAND_IN_FRAME,
@@ -439,37 +573,70 @@ export const OPENAI_CREDITS_PER_REF = OPENAI_REF_USD / CREDIT_USD;
 // shows the product's text. The browser's plan has `product`, the table row `product_ref_id`.
 const frameRefs = (row, f) => (Array.isArray(f.who) ? f.who.length : 0) + (f.set ? 1 : 0)
   + ((row?.product_ref_id || row?.product) && f.product_text ? 1 : 0);
+// The references a drama's scene is made from (worker/plan-recipe.js): its characters' sheets, its set, and the product
+// photo when the scene shows the product.
+const sceneRefs = (row, s) => (Array.isArray(s.who) ? s.who.length : 0) + (s.set ? 1 : 0)
+  + ((row?.product_ref_id || row?.product) && s.product ? 1 : 0);
 
-// The estimate shown before a yes: KIE credits, or ElevenLabs credits (field elevenlabs_chars) for an ElevenLabs voiceover. Takes the
+// The estimate shown before a yes: credits (1 = $0.005), or ElevenLabs credits (field elevenlabs_chars) for an ElevenLabs voiceover. Takes the
 // models as checkModels returns them. `only`, when given, is the labels still to make (the rest already have a tile).
-export function stepEstimate(row, step, models, only = null) {
+// `makers` ({kie, inhouse}: which keys a customer has) only marks an in-house account (drafts, the voiceover's discount);
+// every clip is priced on its model's provider. A plan's clips are made from start frames, a drama's scenes
+// from references.
+export function stepEstimate(row, step, models, only = null, makers = null) {
   const key = models?.model_key;
   const m = MODELS[key];
   const settings = asObject(models?.settings);
   const keep = only ? new Set([...only].map((k) => String(k).toLowerCase())) : null;
   const list = stepRows(row, step).filter((r) => !keep || keep.has(String(r.key).toLowerCase()));
+  // Each piece is priced where createJob will run it (models.js pickProvider with the account's makers): Sume's own price
+  // for the six models it serves in house, else the KIE price the step's own arithmetic gives (round 9, 2026-12-11).
+  const per = (s, kie, refs = 0) => (pickProvider(key, s, makers || {}) === 'sume' ? creditsPerTask(key, s, refs, '', undefined, 'sume') : kie());
   if (step === 'voice') {
+    // In house (makers.inhouse) a voiceover is read on the team's ElevenLabs key at the team discount and quoted part by
+    // part for its script (worker/jobs.js createJob, taskQuote), so it is priced here the same way (r2 billing, 2026-12-06).
+    // Everyone else keeps their ElevenLabs credits.
+    if (m?.provider === 'elevenlabs' && makers?.inhouse) {
+      return { credits: round(sum(list, (p) => {
+        const prompt = String(p.text || '').trim();
+        return taskCredits(key, settings, pickProvider(key, settings, makers), { prompt, elevenDiscount: IN_HOUSE_ELEVEN_DISCOUNT });
+      })) };
+    }
     if (m?.provider === 'elevenlabs') return { elevenlabs_chars: sum(list, (p) => elevenCreditsFor(key, p.text)) };
-    return { credits: round(sum(list, () => creditsPerTask(key, settings))) };
+    return { credits: round(sum(list, () => per(settings, () => creditsPerTask(key, settings)))) };
   }
-  if (step === 'cast') return { credits: round(sum(list, () => estimateCredits(key, settings, 1))) };
+  if (step === 'cast') return { credits: round(sum(list, () => per(settings, () => estimateCredits(key, settings, 1)))) };
   if (step === 'frames') {
     return {
       credits: round(sum(list, (f) => {
         const refs = frameRefs(row, f);
-        return estimateCredits(key, f.product_text && m?.fidelity ? { ...settings, quality: 'high' } : settings, 1, refs);
+        const s = f.product_text && m?.fidelity ? { ...settings, quality: 'high' } : settings;
+        return per(s, () => estimateCredits(key, s, 1, refs), refs);
       })),
     };
   }
+  if (step === 'clips' && scenePlan(row)) {
+    // A drama's scene is made from references (sceneRefs) with no start frame, so it is priced that way, on the provider
+    // createJob sends it to (r2 billing, 2026-12-06: a median drama showed R$48.62 for R$40.89 of work). Where drafts are made (draftsFirst), each scene is its 480p draft
+    // from the references and then that same draft rendered up with no references (draft_of, which here only marks the
+    // render-up so it is priced where createJob runs it: KIE). draft_credits is the drafts' share of the total, for the
+    // line under the estimate.
+    const drafting = key === SCENE_MODEL && draftsFirst(row, settings, makers);
+    let drafts = 0;
+    const scenes = sum(list, (r) => {
+      const refs = sceneRefs(row, r);
+      const duration = fitDuration(key, r.seconds);
+      if (!drafting) { const s = { ...settings, duration }; return per(s, () => creditsPerTask(key, s, refs), refs); }
+      const draft = { ...settings, resolution: m.draftRes, duration, draft: true };
+      drafts += per(draft, () => creditsPerTask(key, draft, refs), refs);
+      const final = { ...settings, duration, draft_of: 'the draft' };
+      return per(final, () => creditsPerTask(key, final));
+    });
+    return drafting ? { credits: round(scenes + drafts), draft_credits: round(drafts) } : { credits: round(scenes) };
+  }
   if (step === 'clips' || step === 'broll') {
-    const finals = sum(list, (r) => creditsPerTask(key, { ...settings, duration: fitDuration(key, r.seconds) }));
-    // A drama's scene at 1080p is drafted at 480p before its final, so the estimate is the draft plus the final for
-    // each scene still to make. draft_credits is the drafts' share of that total, for the line under the estimate.
-    if (step === 'clips' && key === SCENE_MODEL && draftsFirst(row, settings)) {
-      const drafts = sum(list, (r) => creditsPerTask(key, { ...settings, resolution: m.draftRes, duration: fitDuration(key, r.seconds) }));
-      return { credits: round(finals + drafts), draft_credits: round(drafts) };
-    }
-    return { credits: round(finals) };
+    // Every other clip is made from its start frame.
+    return { credits: round(sum(list, (r) => { const s = { ...settings, duration: fitDuration(key, r.seconds) }; return per(s, () => creditsPerTask(key, s), 0, true); })) };
   }
   return { credits: 0 };
 }
@@ -483,7 +650,10 @@ export const AUTO_TRIES = 5;
 
 // The total prices each missing label once, and the yes also covers one redo of anything that fails its check. Said
 // in these words wherever the total is shown: under it in the yes box, and to the person's AI beside auto_run's total.
-export const AUTO_REDO_NOTE = 'A redo of something that fails its check costs extra, so the final cost can be higher.';
+// `most` is the most the run can cost, in the money the page uses (totalCost): each label is made at most AUTO_TAKES
+// times (worker/auto.js), so a run never costs more than AUTO_TAKES times its total, and a take that fails to generate
+// costs nothing. The member reads a limit, not an open "can be higher" (F3).
+export const autoRedoNote = (most) => `A redo of something that fails its check costs extra. The most you pay in all is ${most}.`;
 
 // The paid steps an Auto mode run makes: every step of the saved plan that is not done yet, in the plan's order.
 // Empty until the plan is saved, and again once everything is made.
@@ -495,7 +665,11 @@ export function autoSteps(row) {
 // One total for a whole run, from each step's estimate (stepEstimate) and the model it runs on. KIE credits, dollars
 // on the person's own OpenAI account and ElevenLabs credits are three different bills, so the total is in dollars
 // and each bill stands beside it.
-export function autoTotal(estimates, models) {
+// In house (`inHouse`) the total also has `rd`: the sum of each step's exact R$ (estimateRd), the very figure the
+// Worker charges for Make ad (worker/plans.js quoteRun, usage-billing.js admitRun). It is never worked out from the
+// rounded `usd`, which could put the button a cent away from the charge (r2 billing review, 2026-12-07).
+export const estimatesRd = (estimates) => Math.round(Object.values(estimates || {}).reduce((n, e) => n + (e ? estimateRd(e) : 0), 0) * 1e6) / 1e6;
+export function autoTotal(estimates, models, { inHouse = false } = {}) {
   let credits = 0; let openaiUsd = 0; let chars = 0;
   for (const [step, est] of Object.entries(estimates || {})) {
     if (est?.elevenlabs_chars != null) chars += est.elevenlabs_chars;
@@ -505,5 +679,60 @@ export function autoTotal(estimates, models) {
   return {
     usd: round(credits * CREDIT_USD + openaiUsd + chars * ELEVEN_USD_PER_CREDIT),
     credits: round(credits), openai_usd: round(openaiUsd), elevenlabs_chars: chars,
+    ...(inHouse ? { rd: estimatesRd(estimates) } : {}),
   };
 }
+
+// ---- How a price reads (2026-12-02, Christian: "Show clearly what each ad will cost, in dollars and in credits") ----
+
+// One step's estimate (stepEstimate) as the page shows it: `amount` is the price, `where` the bill it lands on. KIE
+// credits read "$4.20 · 840 credits" (costText). OpenAI images are billed in dollars, so those show dollars only
+// (`where`, when given, names another bill). An ElevenLabs voiceover is ElevenLabs credits, with
+// their dollars beside them.
+// In house (`mode` 'in_house') a step is one Rendr Dollars figure, on no bill of the person's own.
+export function stepCost(est, provider, where = null, mode) {
+  if (mode === 'in_house') return { amount: rdText(estimateRd(est)), where: 'Rendr Dollars' };
+  if (est?.elevenlabs_chars != null) return { amount: `${usdText(est.elevenlabs_chars * ELEVEN_USD_PER_CREDIT)} · ${creditsText(est.elevenlabs_chars)} ElevenLabs credits`, where: '' };
+  const credits = est?.credits || 0;
+  if (provider === 'openai') return { amount: usdText(creditsToUsd(credits)), where: 'on your OpenAI account' };
+  if (where) return { amount: usdText(creditsToUsd(credits)), where };
+  return { amount: costText(credits), where: 'from your KIE balance' };
+}
+
+// A whole ad's total (autoTotal) as the Auto mode yes box and the plan page show it. All on KIE it reads like a step:
+// "About $4.20 · 840 credits", from the KIE balance. With OpenAI dollars or ElevenLabs credits in it,
+// the dollars are the total of every bill ("in all" when there is more than one) and `bills` names each, the KIE part
+// in KIE credits. `ads` is how many finished ads the plan makes (one per hook); over one, `perAd` is the total shared
+// evenly between them.
+// In house (`mode` 'in_house') the total is one Rendr Dollars figure (the voiceover at the team discount for its script,
+// stepEstimate), on one bill ("Rendr Dollars"); `bills` stays empty when nothing is left to pay for, as the page expects.
+// ElevenLabs credits in a total already carry the discount (elevenCreditsFor), so it is never taken off again.
+// totalRd is that figure, which the Make ad button shows and its yes pays (web/plan.js, r2 billing): the total's own
+// `rd` (autoTotal in house) when it has one, so the button shows the R$ the Worker charges.
+export const totalRd = (total) => (total?.rd != null ? Number(total.rd) : rdFromCost(total?.usd || 0));
+export function totalCost(total, { ads = 1, where = null, mode } = {}) {
+  if (mode === 'in_house') {
+    const k = Math.max(1, Math.floor(Number(ads) || 1));
+    const rd = totalRd(total);
+    const owed = Boolean(total.credits || total.openai_usd || total.elevenlabs_chars);
+    return { main: `About ${rdText(rd)}`, bills: owed ? ['Rendr Dollars'] : [], perAd: k > 1 && owed ? `${k} ads, about ${rdText(rd / k)} each` : '', most: owed ? rdText(chargeUsd(rd) * AUTO_TAKES) : '' };
+  }
+  const kieOnly = total.credits > 0 && !total.openai_usd && !total.elevenlabs_chars && !where;
+  const bills = kieOnly ? ['from your KIE balance'] : [
+    total.credits ? (where ? `${usdText(creditsToUsd(total.credits))} ${where}` : `${creditsText(total.credits)} KIE credits`) : '',
+    total.openai_usd ? `${usdText(total.openai_usd)} on your OpenAI account` : '',
+    total.elevenlabs_chars ? `${creditsText(total.elevenlabs_chars)} ElevenLabs credits` : '',
+  ].filter(Boolean);
+  const n = Math.max(1, Math.floor(Number(ads) || 1));
+  const main = kieOnly ? `About ${costText(total.credits)}` : bills.length > 1 ? `About ${usdText(total.usd)} in all` : `About ${usdText(total.usd)}`;
+  const perAd = n > 1 && bills.length ? `${n} ads, about ${kieOnly ? costText(total.credits / n) : usdText(total.usd / n)} each` : '';
+  // The most a run can cost is exactly AUTO_TAKES times the figure `main` shows, worked out in whole cents.
+  const shown = kieOnly ? creditsToUsd(total.credits) : total.usd;
+  return { main, bills, perAd, most: bills.length ? usdText((Math.round((shown || 0) * 100) * AUTO_TAKES) / 100) : '' };
+}
+
+// ---- The ad's language (2026-11-26, Christian: "a language selector ... then all their clips will be generated in that
+// language, and any voiceovers or songs") ----
+// Picked per plan, swipe and free ad from the site's 17 languages (supabase/migrations/0037). The page shows each in its
+// own name (LANGS); what the AI is told is in worker/language.js.
+export const AD_LANGUAGE_CODES = LANGS.map((l) => l.code);

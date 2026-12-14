@@ -71,13 +71,13 @@ const gptKie = (of, label, kieBase, ratios, excludeAt, extra = {}) => ({
 // (1K 5.01 and 5.16, 2K 6.57, 4K 15.44); `shapePriced` scales it as an OpenAI image's shape does (1:1 2K was 15.92,
 // 2.42 times; 9:21 4K 8.93), and each reference image added 1.87 credits at 2K.
 const GPT26_KIE = { price: { '1K': 5.1, '2K': 6.6, '4K': 15.4 }, shapePriced: true, refCredits: 1.9, backgroundAt: IMAGE_RES };
-const nano = (key, label, maxRefs, ratios, price, defaultRatio) => ({
+const nano = (key, label, maxRefs, ratios, price, defaultRatio, extra = {}) => ({
   key, label, kind: 'image', family: 'nano', provider: 'kie',
   kie: { t2i: key, i2i: key },
   refsField: 'image_input', maxRefs,
   ratios, excludeAt: {}, resolutions: IMAGE_RES, price,
   backgroundAt: [], outputFormat: 'png',
-  defaults: { aspect_ratio: defaultRatio, resolution: '1K' },
+  defaults: { aspect_ratio: defaultRatio, resolution: '1K' }, ...extra,
 });
 
 // Seedream picks its size through its own field: Pro and Lite use "quality", Flash uses "size".
@@ -128,7 +128,7 @@ const eleven = (key, label, elevenModel, rate, maxPrompt) => ({
 
 const video = (key, label, o) => ({
   key, label, kind: 'video', family: 'kievideo', provider: 'kie', excludeAt: {}, frames: 'both', needsStart: false,
-  ...o, kie: { t2i: o.kie, i2i: o.kieI2v || o.kie, ...(o.kieFinal ? { final: o.kieFinal } : {}) },
+  ...o, kie: { t2i: o.kie, i2i: o.kieI2v || o.kie, ...(o.kieRef ? { ref: o.kieRef } : {}), ...(o.kieFinal ? { final: o.kieFinal } : {}) },
 });
 
 // Every whole second from `from` to `to`, as the strings a duration is kept as. A video model offers each length its
@@ -143,14 +143,94 @@ const seconds = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => St
 // resolution and the file format: no prompt, so the final is that same scene rendered up, not a new take. That model
 // renders 1080p and nothing else (720p and 480p were refused), needs output_format, takes a draft for 7 days, and is
 // billed at the normal 1080p rate for the draft's length.
-const seedance25 = (st, prompt, start, end, { refs = [], draftTaskId = null } = {}) => {
+// Reference videos (Ultra-Realistic UGC, 2026-11-27): `videoRefs` go in `reference_video_urls` beside any reference
+// images. `st.edit` makes it an edit of the one reference clip (the face swap): KIE wants `duration: -1` (the result
+// keeps the clip's length) and an adaptive shape.
+const seedance25 = (st, prompt, start, end, { refs = [], videoRefs = [], draftTaskId = null } = {}) => {
   if (st.draft_of) return { draft_task_id: draftTaskId, resolution: st.resolution, output_format: 'mp4' };
+  if (!start && videoRefs.length) {
+    return {
+      prompt, duration: st.edit ? -1 : Number(st.duration), resolution: st.resolution,
+      aspect_ratio: st.edit || st.aspect_ratio === 'auto' ? 'adaptive' : st.aspect_ratio, generate_audio: true,
+      reference_video_urls: videoRefs, ...(refs.length ? { reference_image_urls: refs } : {}),
+      omni_reference_task_type: st.edit ? 'edit' : 'reference',
+    };
+  }
   return {
     prompt, duration: Number(st.duration), resolution: st.resolution, aspect_ratio: start || st.aspect_ratio === 'auto' ? 'adaptive' : st.aspect_ratio, generate_audio: true,
     ...(start ? { first_frame_url: start } : refs.length ? { reference_image_urls: refs, omni_reference_task_type: 'reference' } : {}),
     ...(start && end ? { last_frame_url: end } : {}),
     ...(st.draft ? { draft: true } : {}),
   };
+};
+
+const WAN_RATIOS = ['9:16', '16:9', '1:1', '4:3', '3:4', 'auto'];
+const WAN4_RATIOS = ['9:16', '16:9', '1:1', '4:3', '3:4', '21:9', 'auto'];
+// A reference video (`videoRefs`, KIE `reference_video_urls`, named Video1 in the prompt) goes beside the reference images.
+const wan3 = (st, prompt, start, end, { refs = [], videoRefs = [] } = {}) => ({
+  prompt: !start && (refs.length || videoRefs.length) ? prompt.replace(/\bimage (\d+)/gi, 'Image$1') : prompt,
+  duration: Number(st.duration), resolution: st.resolution.toUpperCase(),
+  aspect_ratio: start || st.aspect_ratio === 'auto' ? 'adaptive' : st.aspect_ratio, audio: true,
+  ...(start ? { first_frame_url: start } : refs.length ? { reference_image_urls: refs } : {}),
+  ...(!start && videoRefs.length ? { reference_video_urls: videoRefs } : {}),
+  ...(start && end ? { last_frame_url: end } : {}),
+});
+
+// MAGI-2 (Sand AI) on KIE, read 2026-12-02 from requests KIE refused at no cost (KIE had taken its schema pages down;
+// the November 27 catalog read is the price): 1080p only, 4 to 30 seconds, sound on, 17.6 credits a second however it
+// is made. KIE splits it into three models: text alone (one of six ratios), a start frame with or without an end frame
+// (no ratio: the frame sets the shape), and up to 10 reference images with no start frame (with a ratio).
+const MAGI_RATIOS = ['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'];
+const magi2 = (st, prompt, start, end, { refs = [] } = {}) => ({
+  prompt, duration: Number(st.duration), resolution: '1080p', generate_audio: true,
+  ...(start ? { first_frame_url: start, ...(end ? { last_frame_url: end } : {}) }
+    : { aspect_ratio: st.aspect_ratio, ...(refs.length ? { reference_image_urls: refs } : {}) }),
+});
+
+// Upscalers (KIE schemas and real runs on 2026-11-27; PRD create-studio-upscale §9.1). Each takes one file of the
+// person's own, by a signed link (worker/upscale.js), and makes a sharper copy of it. `option` is the one setting it
+// offers and `values` its choices (factor "1" is left out: it changes nothing). `input` builds KIE's input from the
+// settings and the file's link; `price` is the quote in credits: per second of the clip, or by the result's pixels
+// (`source_w` x `source_h` x factor squared), as KIE charged in those runs. Limits are checked before a job is made
+// (upscaleFits). Topaz was down at KIE all that day and is listed anyway (Christian: "Show it anyway").
+const MB = 1024 * 1024;
+const VIDEO_UP_MIMES = ['video/mp4', 'video/quicktime'];
+const IMAGE_UP_MIMES = ['image/png', 'image/jpeg', 'image/webp'];
+const outPx = (s) => Number(s.source_w) * Number(s.source_h) * Number(s.factor || 2) ** 2;
+const upscaler = (key, label, kind, kieId, o) => ({
+  key, label, kind, family: 'upscale', provider: 'kie', kie: { t2i: kieId, i2i: kieId },
+  option: null, values: [], defaults: {}, mimes: kind === 'video' ? VIDEO_UP_MIMES : IMAGE_UP_MIMES, ...o,
+});
+const KIE_VIDEO_UP_RATE = { '1080p': 1.5, '2k': 3, '4k': 6 };
+const KIE_VIDEO_UP_RES = { '1080p': '1080P', '2k': '2K', '4k': '4K' };
+const TOPAZ_VIDEO_UP_RATE = { 2: 8, 4: 14 };
+const perSecond = (rate, s) => Math.round((rate ?? NaN) * Number(s.duration) * 100) / 100;
+
+// ---- Sume, the second route (round 9, 2026-12-11; pricing_plan.md "Decision (2026-12-10, 10:40 am)") ---------------------
+// A model that carries `sume` runs on Sume (worker/sume.js) when the work is in house (Rendr's own keys), at Sume's own
+// price: `usd` is Sume's dollars a unit (a second of output, or 1,000 characters for a voice) at each size, read from its
+// catalog (GET /v1/video-router/models and /v1/tts-router/models, 2026-12-11; tests/unit/provider-price-drift.test.js
+// holds that read). A size with no Sume price stays on KIE (Kling 3.0 at 720p and 4K). `id` is Sume's model id, sent as
+// the task's kie_model. Sume writes 4K as "4K" where the app says "4k" (SUME_RES).
+const SUME_RES = { '4k': '4K' };
+const sumeRes = (r) => SUME_RES[r] || r;
+const SUME = {
+  'seedance-2-5': { id: 'seedance-2.5', router: 'video-router', usd: { '480p': 0.0977, '720p': 0.2197, '1080p': 0.5402 } },
+  'seedance-2-5-flash': { id: 'seedance-2.5-flash', router: 'video-router', usd: { '480p': 0.0673, '720p': 0.1512 } },
+  'seedance-2': { id: 'seedance-2', router: 'video-router', usd: { '480p': 0.0676, '720p': 0.1462, '1080p': 0.3654, '4k': 0.741 } },
+  // Kling 3.0 with sound on: Sume's 1080p is $0.1176 a second against KIE's $0.151; its 720p ($0.126) is dearer than KIE's.
+  'kling-3': { id: 'kling-3', router: 'video-router', usd: { '1080p': 0.1176 } },
+  // Topaz on Sume is priced by the output's size (720p, 1080p or 4K), never by the factor: the size the clip's long side
+  // reaches at the factor picked (sumeTopazRes), 4K when the clip's size is not known.
+  'topaz-video-upscale': { id: 'topaz-video', router: 'video-router', usd: { '720p': 0.0054, '1080p': 0.0186, '4K': 0.0746 } },
+  // Held on ElevenLabs for now (`off`): on 2026-12-11 Sume accepted every Flash v2.5 request and failed each in under a
+  // second at generation_processing ("Generation failed.", nothing charged), with or without voice_settings, on a voice
+  // from its own list. The price, id and request shape are built and tested; take `off` away when Sume's route answers.
+  'eleven-flash-v2-5': { id: 'eleven-flash-v2.5', router: 'tts-router', usdPer1000: 0.04, off: true },
+};
+export const sumeTopazRes = (s = {}) => {
+  const long = Math.max(Number(s.source_w) || 0, Number(s.source_h) || 0) * Number(s.factor || 2);
+  return !long ? '4K' : long <= 1280 ? '720p' : long <= 1920 ? '1080p' : '4K';
 };
 
 export const MODELS = {
@@ -167,6 +247,11 @@ export const MODELS = {
   'gpt-image-2-6-flare-kie': gptKie('gpt-image-2-6-flare', 'GPT Image 2.6 Flare', 'gpt-image-2-6/flare', GPT_RATIOS, {}, GPT26_KIE),
   'nano-banana-2': nano('nano-banana-2', 'Nano Banana 2', 14, NB2_RATIOS, { '1K': 8, '2K': 12, '4K': 18 }, 'auto'),
   'nano-banana-2-1': nano('nano-banana-2-1', 'Nano Banana 2.1', 10, NB2_RATIOS, { '1K': 4, '2K': 6, '4K': 9 }, 'auto'),
+  // KIE's image generation/edit endpoint (2026-12-09). It chooses the file format from the background.
+  'nano-banana-3': nano('nano-banana-3', 'Nano Banana 3', 14, NB2_RATIOS, { '1K': 4, '2K': 6, '4K': 9, '8K': 18 }, 'auto', {
+    resolutions: [...IMAGE_RES, '8K'], backgroundAt: [...IMAGE_RES, '8K'], outputFormat: null,
+    backgroundRefMimes: ['image/png', 'image/jpeg'],
+  }),
   'nano-banana-pro': nano('nano-banana-pro', 'Nano Banana Pro', 8, NBPRO_RATIOS, { '1K': 18, '2K': 18, '4K': 24 }, '1:1'),
   'seedream-5-pro': seedream('seedream-5-pro', 'Seedream 5.0 Pro', 'seedream/5-pro', {
     resolutions: ['1K', '2K'], resField: 'quality', resMap: { '1K': 'basic', '2K': 'high' }, price: { '1K': 7, '2K': 14 }, maxRefs: 10, refExtraCredits: 0.5,
@@ -206,13 +291,16 @@ export const MODELS = {
     defaults: { aspect_ratio: '9:16', resolution: '1080p', duration: '8' }, maxPrompt: 20000,
     build: (st, prompt, start, end) => ({ prompt, duration: Number(st.duration), aspect_ratio: st.aspect_ratio, resolution: st.resolution, ...(start ? { first_frame_url: start } : {}), ...(start && end ? { last_frame_url: end } : {}) }),
   }),
-  // Omni 1.1 keeps its four lengths: KIE's schema takes only "4", "6", "8" and "10" (an enum, read 2026-11-16).
+  // Omni 1.1 keeps its four lengths: KIE's schema takes only "4", "6", "8" and "10" (an enum, read 2026-11-16). Priced per
+  // second of output like 1.2, from KIE's catalog (read 2026-12-11: 360P 4, 720P 9, 1080P 10, 4K 22 credits a second; the
+  // old per-clip table of 63 to 126 credits was the pre-November price and over-charged an 8 s 1080p clip 105 for 80,
+  // pricing_plan.md section 0 drift item 3; tests/unit/provider-price-drift.test.js holds it to the catalog).
   'gemini-omni-flash-1-1': {
     key: 'gemini-omni-flash-1-1', label: 'Gemini Omni Flash 1.1', kind: 'video', family: 'omni', provider: 'kie',
     kie: { t2i: 'google/gemini-omni-flash-1-1', i2i: 'google/gemini-omni-flash-1-1' },
     ratios: ['9:16', '16:9'], excludeAt: {}, frames: 'both',
     resolutions: ['360p', '720p', '1080p', '4k'], durations: ['4', '6', '8', '10'],
-    price: { standard: { 4: 63, 6: 84, 8: 105, 10: 126 }, '4k': { 4: 147, 6: 168, 8: 189, 10: 210 } },
+    rate: { '360p': 4, '720p': 9, '1080p': 10, '4k': 22 },
     defaults: { aspect_ratio: '9:16', resolution: '1080p', duration: '8' },
   },
   // KIE video models added 2026-10-29 (Christian). Seedance takes its shape from a start frame (KIE refused a fixed ratio
@@ -221,13 +309,15 @@ export const MODELS = {
   // input); `durations` is every whole second the schema allows (read again 2026-11-16: Seedance 2.5 4 to 30,
   // Seedance 2.0 4 to 15, Kling 4.0 3 to 30, Kling 3.0 and 3.0 Turbo 3 to 15, Grok 1 to 15); `frames` is which of the start and end frame it takes; `needsStart` means it only makes video from an image.
   'seedance-2-5': video('seedance-2-5', 'Seedance 2.5', {
-    kie: 'bytedance/seedance-2-5', ratios: SEEDANCE_RATIOS, resolutions: ['480p', '720p', '1080p'],
+    sume: SUME['seedance-2-5'], kie: 'bytedance/seedance-2-5', ratios: SEEDANCE_RATIOS, resolutions: ['480p', '720p', '1080p'],
     durations: seconds(4, 30), rate: { '480p': 28, '720p': 63, '1080p': 158 },
     defaults: { aspect_ratio: '9:16', resolution: '720p', duration: '8' }, maxPrompt: 20000,
     // videoRefs is how many reference images one clip takes here (the connector's limit for one item is 16; KIE itself
     // takes up to 30). It is not maxRefs, which the composer reads for image models. draftRes is the one resolution a
     // draft is made at, finalRes the resolutions KIE renders a draft up to.
     videoRefs: 16, draftRes: '480p', finalRes: ['1080p'], kieFinal: 'bytedance/seedance-2-5-draft',
+    // With a reference video KIE bills a lower rate on reference + output seconds (price read 2026-11-27).
+    videoRate: { '480p': 17, '720p': 38, '1080p': 95 },
     build: seedance25,
   }),
   // Seedance 2.5 Flash (KIE, 2026-11-12; schema and charges read 2026-11-18): Seedance 2.5's three kinds of request
@@ -235,13 +325,13 @@ export const MODELS = {
   // seconds, and no draft. 18.5 credits a second at 480p and 41 at 720p (a 4 second clip was 74 and 164, with or
   // without reference images).
   'seedance-2-5-flash': video('seedance-2-5-flash', 'Seedance 2.5 Flash', {
-    kie: 'bytedance/seedance-2-5-flash', ratios: SEEDANCE_RATIOS, resolutions: ['480p', '720p'],
+    sume: SUME['seedance-2-5-flash'], kie: 'bytedance/seedance-2-5-flash', ratios: SEEDANCE_RATIOS, resolutions: ['480p', '720p'],
     durations: seconds(4, 30), rate: { '480p': 18.5, '720p': 41 },
     defaults: { aspect_ratio: '9:16', resolution: '720p', duration: '8' }, maxPrompt: 20000,
     videoRefs: 10, build: seedance25,
   }),
   'seedance-2': video('seedance-2', 'Seedance 2.0', {
-    kie: 'bytedance/seedance-2', ratios: SEEDANCE_RATIOS, resolutions: ['480p', '720p', '1080p', '4k'],
+    sume: SUME['seedance-2'], kie: 'bytedance/seedance-2', ratios: SEEDANCE_RATIOS, resolutions: ['480p', '720p', '1080p', '4k'],
     durations: seconds(4, 15), rate: { '480p': 19, '720p': 41, '1080p': 102, '4k': 208 },
     defaults: { aspect_ratio: '9:16', resolution: '720p', duration: '8' }, maxPrompt: 20000, minPrompt: 3,
     build: (st, prompt, start, end) => ({ prompt, duration: Number(st.duration), resolution: st.resolution, aspect_ratio: start || st.aspect_ratio === 'auto' ? 'adaptive' : st.aspect_ratio, generate_audio: true, ...(start ? { first_frame_url: start } : {}), ...(start && end ? { last_frame_url: end } : {}) }),
@@ -252,16 +342,19 @@ export const MODELS = {
     defaults: { aspect_ratio: '9:16', resolution: '1080p', duration: '8' }, maxPrompt: 8000,
     build: (st, prompt, start, end) => ({ prompt, duration: Number(st.duration), resolution: st.resolution, ...(start ? { first_frame_url: start } : { aspect_ratio: st.aspect_ratio }), ...(start && end ? { last_frame_url: end } : {}) }),
   }),
+  // KIE's rates with sound (its catalog read 2026-12-11: 22.7, 30.2 and 75.5 credits a second; 20, 27 and 67 until then,
+  // the drift pricing_plan.md section 0 found). In house 1080p runs on Sume.
   'kling-3': video('kling-3', 'Kling 3.0', {
-    kie: 'kling-3.0/video', ratios: ['9:16', '16:9', '1:1'], resolutions: ['720p', '1080p', '4k'],
-    durations: seconds(3, 15), rate: { '720p': 20, '1080p': 27, '4k': 67 },
+    sume: SUME['kling-3'], kie: 'kling-3.0/video', ratios: ['9:16', '16:9', '1:1'], resolutions: ['720p', '1080p', '4k'],
+    durations: seconds(3, 15), rate: { '720p': 22.7, '1080p': 30.2, '4k': 75.5 },
     defaults: { aspect_ratio: '9:16', resolution: '1080p', duration: '8' }, maxPrompt: 2500,
     // KIE's modes: std is its standard resolution (shown as 720p), pro its higher one (1080p), and 4K.
     build: (st, prompt, start, end) => ({ prompt, duration: String(st.duration), mode: { '720p': 'std', '1080p': 'pro', '4k': '4K' }[st.resolution], sound: true, multi_shots: false, ...(start ? { image_urls: end ? [start, end] : [start] } : { aspect_ratio: st.aspect_ratio }) }),
   }),
   'kling-3-turbo': video('kling-3-turbo', 'Kling 3.0 Turbo', {
     kie: 'kling/v3-turbo-text-to-video', kieI2v: 'kling/v3-turbo-image-to-video', ratios: ['9:16', '16:9', '1:1'], resolutions: ['720p', '1080p'],
-    durations: seconds(3, 15), rate: { '720p': 18, '1080p': 22.5 }, frames: 'start',
+    // KIE's catalog, read 2026-12-11: 20.2 and 25.2 credits a second (18 and 22.5 until then, section 0's drift).
+    durations: seconds(3, 15), rate: { '720p': 20.2, '1080p': 25.2 }, frames: 'start',
     defaults: { aspect_ratio: '9:16', resolution: '1080p', duration: '8' }, maxPrompt: 2500,
     build: (st, prompt, start) => ({ prompt, duration: String(st.duration), resolution: st.resolution, ...(start ? { image_urls: [start] } : { aspect_ratio: st.aspect_ratio }) }),
   }),
@@ -271,6 +364,41 @@ export const MODELS = {
     defaults: { aspect_ratio: '9:16', resolution: '720p', duration: '8' }, maxPrompt: 4096,
     build: (st, prompt, start, end) => ({ prompt, duration: Number(st.duration), resolution: st.resolution, aspect_ratio: st.aspect_ratio, image_urls: [start], first_frame_url: start, ...(end ? { last_frame_url: end } : {}), enable_audio: true }),
   }),
+  // Wan 3.0 and Wan 3.0 Prime (KIE; schemas read 2026-11-22, the same fields for both): a start frame with or without an
+  // end frame, up to 10 reference images with no start frame (KIE refuses the two together), or text alone; 2 to 30
+  // seconds; KIE's resolutions are upper case ("720P"); sound on. Priced per second of output from KIE's catalog:
+  // 8, 16 and 32 credits at 480p, 720p and 1080p, Prime 12.2, 25.2 and 50.4. KIE's prompt names the references
+  // "Image1", "Image2", so the "image N" the mentions become is sent that way.
+  'wan-3': video('wan-3', 'Wan 3.0', {
+    kie: 'wan/3-0-video', ratios: WAN_RATIOS, resolutions: ['480p', '720p', '1080p'],
+    durations: seconds(2, 30), rate: { '480p': 8, '720p': 16, '1080p': 32 },
+    defaults: { aspect_ratio: '9:16', resolution: '1080p', duration: '8' }, maxPrompt: 20000,
+    videoRefs: 10, build: wan3,
+  }),
+  'wan-3-prime': video('wan-3-prime', 'Wan 3.0 Prime', {
+    kie: 'wan/3-0-video-prime', ratios: WAN_RATIOS, resolutions: ['480p', '720p', '1080p'],
+    durations: seconds(2, 30), rate: { '480p': 12.2, '720p': 25.2, '1080p': 50.4 },
+    defaults: { aspect_ratio: '9:16', resolution: '1080p', duration: '8' }, maxPrompt: 20000,
+    videoRefs: 10, build: wan3,
+  }),
+  // Wan 4.0 ("HappyWan", Alibaba; added 2026-12-08, Christian). On KIE as `happywan/video` (catalog read 2026-12-10,
+  // pricing_plan.md: 10, 20 and 40 credits a second at 480p, 720p and 1080p, $0.05, $0.10 and $0.20; an input clip's
+  // seconds are billed at the same rate, so `videoRate` is the same). 2 to 30 seconds, sound on, up to 50 reference
+  // pictures, a first and last frame, one clip to edit. Its request is Wan 3.0's shape (unverified against KIE's
+  // schema for `happywan/video`, 2026-12-11; the first live clip settles it).
+  'wan-4': video('wan-4', 'Wan 4.0', {
+    kie: 'happywan/video', ratios: WAN4_RATIOS, resolutions: ['480p', '720p', '1080p'],
+    durations: seconds(2, 30), rate: { '480p': 10, '720p': 20, '1080p': 40 }, videoRate: { '480p': 10, '720p': 20, '1080p': 40 },
+    defaults: { aspect_ratio: '9:16', resolution: '720p', duration: '8' }, maxPrompt: 20000,
+    videoRefs: 50, editOnlyVideo: true, build: wan3,
+  }),
+  // MAGI-2 (added 2026-12-02, Christian: "add the model magi 2 everywhere").
+  'magi-2': video('magi-2', 'MAGI-2', {
+    kie: 'magi-2/text-to-video', kieI2v: 'magi-2/image-to-video', kieRef: 'magi-2/reference-to-video',
+    ratios: MAGI_RATIOS, resolutions: ['1080p'], durations: seconds(4, 30), rate: { '1080p': 17.6 },
+    defaults: { aspect_ratio: '9:16', resolution: '1080p', duration: '8' }, maxPrompt: 15000,
+    videoRefs: 10, build: magi2,
+  }),
   'suno-v6': suno('suno-v6', 'Suno V6', 'V6'),
   'suno-v6-mini': suno('suno-v6-mini', 'Suno V6 Mini', 'V6_MINI'),
   'suno-v6-wild': suno('suno-v6-wild', 'Suno V6 Wild', 'V6_WILD'),
@@ -279,11 +407,127 @@ export const MODELS = {
   'eleven-v3': eleven('eleven-v3', 'ElevenLabs v3', 'eleven_v3', 1, 5000),
   'eleven-v4': eleven('eleven-v4', 'ElevenLabs v4', 'eleven_v4', 1, 10000),
   'eleven-multilingual-v2': eleven('eleven-multilingual-v2', 'ElevenLabs Multilingual v2', 'eleven_multilingual_v2', 1, 10000),
-  'eleven-flash-v2-5': eleven('eleven-flash-v2-5', 'ElevenLabs Flash v2.5', 'eleven_flash_v2_5', 0.5, 40000),
+  'eleven-flash-v2-5': { ...eleven('eleven-flash-v2-5', 'ElevenLabs Flash v2.5', 'eleven_flash_v2_5', 0.5, 40000), sume: SUME['eleven-flash-v2-5'] },
+  // KIE Video keeps the clip's shape inside a 1080p, 2K or 4K box (nothing is cropped): 1.5, 3 or 6 credits a second.
+  'kie-video-upscale': upscaler('kie-video-upscale', 'KIE Video Upscale', 'video', 'video/upscale', {
+    option: 'resolution', values: ['1080p', '2k', '4k'], defaults: { resolution: '1080p' }, maxBytes: 50 * MB, maxSeconds: 60,
+    input: (s, url) => ({ video_url: url, resolution: KIE_VIDEO_UP_RES[s.resolution] }),
+    price: (s) => perSecond(KIE_VIDEO_UP_RATE[s.resolution], s),
+  }),
+  'topaz-video-upscale': upscaler('topaz-video-upscale', 'Topaz Video Upscale', 'video', 'topaz/video-upscale', {
+    sume: SUME['topaz-video-upscale'], option: 'factor', values: ['2', '4'], defaults: { factor: '2' }, maxBytes: 50 * MB,
+    input: (s, url) => ({ video_url: url, upscale_factor: String(s.factor) }),
+    price: (s) => perSecond(TOPAZ_VIDEO_UP_RATE[s.factor], s),
+  }),
+  // KIE Image charges by the result's pixels: up to 4.19 MP 1.5 credits, up to 16.78 MP 4, up to 67.11 MP 12.
+  'kie-image-upscale': upscaler('kie-image-upscale', 'KIE Image Upscale', 'image', 'kie/image-upscale', {
+    option: 'factor', values: ['2', '4', '8'], defaults: { factor: '2' }, maxBytes: 20 * MB, maxPx: 67108864,
+    input: (s, url) => ({ image_url: url, upscale_factor: String(s.factor) }),
+    price: (s) => { const px = outPx(s); return !Number.isFinite(px) ? NaN : px <= 4194304 ? 1.5 : px <= 16777216 ? 4 : 12; },
+  }),
+  'topaz-image-upscale': upscaler('topaz-image-upscale', 'Topaz Image Upscale', 'image', 'topaz/image-upscale', {
+    option: 'factor', values: ['2', '4'], defaults: { factor: '2' }, maxBytes: 10 * MB, maxPx: 16777216,
+    input: (s, url) => ({ image_url: url, upscale_factor: String(s.factor) }),
+    price: (s) => { const px = outPx(s); return !Number.isFinite(px) ? NaN : px <= 4194304 ? 10 : 20; },
+  }),
+  // Recraft Crisp on KIE takes its link as `image`, not `image_url`, and has no options: 0.5 credits flat.
+  'recraft-crisp-upscale': upscaler('recraft-crisp-upscale', 'Recraft Crisp Upscale', 'image', 'recraft/crisp-upscale', {
+    maxBytes: 10 * MB,
+    input: (s, url) => ({ image: url }),
+    price: () => 0.5,
+  }),
 };
 
-export const IMAGE_MODEL_KEYS = Object.keys(MODELS).filter((k) => MODELS[k].kind === 'image' && !MODELS[k].twinOf);
-export const VIDEO_MODEL_KEYS = Object.keys(MODELS).filter((k) => MODELS[k].kind === 'video');
+// ---- Providers ---------------------------------------------------------------------------------------------------
+// Every model names the one provider that serves it (`provider`: kie, openai or elevenlabs; round 9 of the Home chat
+// revamp, 2026-12-11: KIE serves every KIE model, pricing_plan.md "Decision (2026-12-10)"), and the six models that
+// carry `sume` run on Sume instead when the work is in house (`makers.inhouse`: Rendr's own keys, worker/keys.js savedKeys)
+// at a size Sume prices. Nothing is chosen at run time by price, so the helpers below are the one route table every
+// caller (worker/jobs.js, worker/mcp.js, the composer, the Upscale tab, the Plan tab) reads. A draft, or the final of a
+// draft, is KIE's alone (and refused in house anyway).
+export function pickProvider(modelKey, settings = {}, makers = {}) {
+  const m = MODELS[modelKey];
+  if (!m) return 'kie';
+  if (makers?.inhouse && sumeFits(m, settings || {})) return 'sume';
+  return m.provider || 'kie';
+}
+// Christian, 2026-12-11: everything runs on KIE for launch. Sume runs 20 clips at once (40 from $1,000 a month) and
+// Seedance peaked at 87 at once on 2026-12-08, so the Sume route is off; KIE runs 100+. Set true to send the models
+// that carry `sume` there again (its prices, ids and request shapes stay built and tested).
+export const SUME_ROUTE_ON = false;
+const sumeFits = (m, s) => SUME_ROUTE_ON && Boolean(m.sume) && !m.sume.off && !s.draft && !s.draft_of
+  && (!m.sume.usd || m.sume.usd[m.family === 'upscale' ? sumeTopazRes(s) : s.resolution] != null);
+
+// Sume's model id for a task (the task's kie_model on that route).
+export const sumeModelFor = (modelKey) => MODELS[modelKey]?.sume?.id || null;
+
+// One task's Sume charge in dollars at Sume's own price: a second of output at the size, or 1,000 characters of a voice.
+export function sumeUsdPerTask(modelKey, settings = {}, prompt = '') {
+  const m = MODELS[modelKey]; const sp = m?.sume;
+  if (!sp) return NaN;
+  if (sp.usdPer1000 != null) return Math.round((String(prompt || '').length / 1000) * sp.usdPer1000 * 1e6) / 1e6;
+  const size = m.family === 'upscale' ? sumeTopazRes(settings) : settings.resolution;
+  return Math.round((sp.usd[size] ?? NaN) * billedSeconds(settings) * 1e6) / 1e6;
+}
+
+// The Sume generate body for one task (worker/submit.js), in the shape worker/kie.js's createTask body takes: `router`
+// names the catalog, `body.model` Sume's id. Video: the prompt, whole seconds, Sume's size names, the shape (adaptive
+// with a start frame, as KIE), a first and last frame as image_url and end_image_url, reference images and videos by
+// their lists, sound on. Topaz: the clip's link, its whole seconds, the output size and the factor. A voice: the words as
+// the transcript, the ElevenLabs voice id and the speed.
+export function buildSumeRequest(modelKey, settings, promptSent, { refUrls = [], videoRefUrls = [], startUrl = null, endUrl = null, sourceUrl = null } = {}) {
+  const m = MODELS[modelKey]; const sp = m.sume;
+  if (m.family === 'upscale') {
+    return { router: sp.router, body: { model: sp.id, video_url: sourceUrl, duration: Math.max(2, Math.ceil(Number(settings.duration) || 0)), resolution: sumeTopazRes(settings), upscale: { factor: Number(settings.factor || 2) } } };
+  }
+  if (m.provider === 'elevenlabs') {
+    return { router: sp.router, body: { model: sp.id, transcript: promptSent, voice: { id: settings.voice_id }, voice_settings: { speed: Number(settings.speed || 1) } } };
+  }
+  const body = {
+    model: sp.id, prompt: promptSent, duration: Number(settings.duration), resolution: sumeRes(settings.resolution),
+    aspect_ratio: startUrl || settings.aspect_ratio === 'auto' ? 'adaptive' : settings.aspect_ratio, generate_audio: true,
+    ...(startUrl ? { image_url: startUrl } : {}), ...(startUrl && endUrl ? { end_image_url: endUrl } : {}),
+    ...(!startUrl && refUrls.length ? { reference_image_urls: refUrls } : {}),
+    ...(!startUrl && videoRefUrls.length ? { reference_video_urls: videoRefUrls } : {}),
+  };
+  return { router: sp.router, body };
+}
+
+// The sizes, ratios and models the menus offer: every one the model has (no key limits a menu any more).
+export function makerResolutions(modelKey) {
+  return MODELS[modelKey]?.resolutions || [];
+}
+export function makerRatios(modelKey, resolution) {
+  return allowedRatios(modelKey, resolution);
+}
+export const makerModels = (keys) => keys;
+
+// One clip's cost in credits (1 credit = $0.005) on the provider it runs on, so caps and spend stay one number.
+export function taskCredits(modelKey, settings, provider, { refCount = 0, prompt = '', elevenDiscount } = {}) {
+  return creditsPerTask(modelKey, settings, refCount, prompt, elevenDiscount, provider);
+}
+
+// The upscalers are left out of the image and video model lists: they run from the Upscale tab only.
+export const IMAGE_MODEL_KEYS = Object.keys(MODELS).filter((k) => MODELS[k].kind === 'image' && !MODELS[k].twinOf && MODELS[k].family !== 'upscale');
+export const VIDEO_MODEL_KEYS = Object.keys(MODELS).filter((k) => MODELS[k].kind === 'video' && MODELS[k].family !== 'upscale');
+export const UPSCALE_MODEL_KEYS = Object.keys(MODELS).filter((k) => MODELS[k].family === 'upscale');
+
+// Whether an upscaler can take this file: null when it can, or the plain reason it cannot. `source` is what is known
+// of the file (kind, bytes, seconds, w and h in pixels, mime) and the settings picked; anything unknown is not checked.
+// KIE refuses a result over its pixel limit at submit, at no cost, but this says so before a job is made.
+export function upscaleFits(modelKey, { kind, bytes, seconds, w, h, mime, settings = {} } = {}) {
+  const m = MODELS[modelKey];
+  if (!m || m.family !== 'upscale') return 'Pick a model';
+  if (kind && kind !== m.kind) return m.kind === 'video' ? 'Pick a clip' : 'Pick an image';
+  if (mime && !m.mimes.includes(String(mime).split(';')[0].trim().toLowerCase())) return m.kind === 'video' ? 'This upscaler takes MP4 or MOV' : 'This upscaler takes PNG, JPG or WEBP';
+  if (Number(bytes) > m.maxBytes) return m.kind === 'video' ? `${m.label} takes clips up to ${m.maxBytes / MB} MB` : `${m.label} takes images up to ${m.maxBytes / MB} MB`;
+  if (m.maxSeconds && Number(seconds) > m.maxSeconds) return `${m.label} takes clips up to ${m.maxSeconds} seconds`;
+  if (m.maxPx && Number(w) > 0 && Number(h) > 0) {
+    const px = outPx({ source_w: w, source_h: h, factor: settings.factor });
+    if (px > m.maxPx) return m.maxPx >= 67108864 ? 'The result would be over 67 megapixels. Pick a smaller factor' : `${m.label} goes up to 4K. Pick 2x`;
+  }
+  return null;
+}
 export const DEFAULT_IMAGE_MODEL = 'gpt-image-2';
 export const DEFAULT_VIDEO_MODEL = 'gemini-omni-flash-1-1';
 export const AUDIO_MODEL_KEYS = Object.keys(MODELS).filter((k) => MODELS[k].kind === 'audio');
@@ -306,7 +550,7 @@ export function elevenDiscountFrom(modelKey, text, chargedCredits) {
   return Math.min(1.5, Math.max(0.05, Math.round((Number(chargedCredits) / list) * 1000) / 1000));
 }
 
-export const providerOf = (modelKey) => MODELS[modelKey]?.provider || 'kie';
+export const providerOf = (modelKey, settings, makers) => pickProvider(modelKey, settings, makers);
 
 // The model a job really runs on: a GPT model goes through KIE when the person has no OpenAI key, and back to OpenAI
 // when they have one.
@@ -375,9 +619,21 @@ export function openaiUsdFromUsage(usage = {}) {
 // A voiceover's cost depends on its text, so `prompt` is passed for ElevenLabs, and `elevenDiscount` is the person's own
 // (ELEVEN_DISCOUNT when unknown). It is kept to the cent like the charge, not rounded up: a short line's 0.44 credits
 // rounded up to 1 read as more than twice its charge.
-export function creditsPerTask(modelKey, settings, refCount = 0, prompt = '', elevenDiscount = ELEVEN_DISCOUNT) {
+// The seconds a clip is billed for. With a reference video (`ref_video_seconds`), KIE rounds the reference up
+// to a whole second and bill it on top of the output; an edit's output is as long as the reference (measured on the
+// workspace runs of 2026-11-27: 13 + 11 s and 14 + 14 s were the seconds charged).
+export const billedSeconds = (s = {}) => {
+  const ref = Number(s.ref_video_seconds) > 0 ? Math.ceil(Number(s.ref_video_seconds) - 1e-9) : 0;
+  return ref + (s.edit && ref ? ref : Number(s.duration));
+};
+const videoRateOf = (m, s) => (Number(s.ref_video_seconds) > 0 && m.videoRate ? m.videoRate : m.rate)[s.resolution];
+
+// `provider` is where the task runs (pickProvider): on Sume the price is Sume's own, in the same credit unit.
+export function creditsPerTask(modelKey, settings, refCount = 0, prompt = '', elevenDiscount = ELEVEN_DISCOUNT, provider = null) {
   const m = MODELS[modelKey];
   if (!m) return NaN;
+  if (provider === 'sume') return Math.round((sumeUsdPerTask(modelKey, settings, prompt) / CREDIT_USD) * 100) / 100;
+  if (m.family === 'upscale') return m.price(settings || {});
   if (m.family === 'suno') return m.price;
   if (m.provider === 'elevenlabs') return Math.round(((elevenCreditsFor(modelKey, prompt, elevenDiscount) * ELEVEN_USD_PER_CREDIT) / CREDIT_USD) * 100) / 100;
   if (m.provider === 'openai') return Math.round((openaiUsdEstimate(settings, refCount, modelKey) / CREDIT_USD) * 100) / 100;
@@ -387,26 +643,32 @@ export function creditsPerTask(modelKey, settings, refCount = 0, prompt = '', el
   if (m.refCredits) return Math.round(((m.price[settings.resolution] ?? NaN) + Math.max(0, refCount) * m.refCredits) * 100) / 100;
   // Seedream 5.0 Pro charges 0.5 credits for each reference image after the first.
   if (m.refExtraCredits) return (m.price[settings.resolution] ?? NaN) + Math.max(0, refCount - 1) * m.refExtraCredits;
-  if (m.kind === 'video' && m.rate) return Math.round((m.rate[settings.resolution] ?? NaN) * Number(settings.duration) * 100) / 100;
-  if (m.kind === 'video') {
-    const table = settings.resolution === '4k' ? m.price['4k'] : m.price.standard;
-    return table[Number(settings.duration)] ?? NaN;
-  }
+  if (m.kind === 'video') return Math.round((videoRateOf(m, settings) ?? NaN) * billedSeconds(settings) * 100) / 100;
   return m.price[settings.resolution] ?? NaN;
 }
 
-export function estimateCredits(modelKey, settings, batchSize, refCount = 0, prompt = '', elevenDiscount = ELEVEN_DISCOUNT) {
-  return Math.round(creditsPerTask(modelKey, settings, refCount, prompt, elevenDiscount) * batchSize * 100) / 100;
+export function estimateCredits(modelKey, settings, batchSize, refCount = 0, prompt = '', elevenDiscount = ELEVEN_DISCOUNT, provider = null) {
+  return Math.round(creditsPerTask(modelKey, settings, refCount, prompt, elevenDiscount, provider) * batchSize * 100) / 100;
 }
 
 export const creditsToUsd = (credits) => Math.round(credits * CREDIT_USD * 1000) / 1000;
+
+// One way to write what an ad will cost, in dollars and in KIE credits (2026-12-02, Christian: "Show clearly what each
+// ad will cost, in dollars and in credits"): "$4.20 · 840 credits". Every Plan step, the whole-ad total, the Organic tab
+// and the Realistic UGC quote use it. Credits are whole from 100 up, and keep up to 2 decimals below that.
+export const usdText = (usd) => `$${(Math.round((Number(usd) || 0) * 100) / 100).toFixed(2)}`;
+export const creditsText = (credits) => {
+  const n = Number(credits) || 0;
+  return n.toLocaleString('en-US', { maximumFractionDigits: Math.abs(n) >= 100 ? 0 : 2 });
+};
+export const costText = (credits) => `${usdText(creditsToUsd(credits))} · ${creditsText(credits)} credits`;
 
 // The KIE model id to call: image-to-image variant when references are attached.
 export function kieModelFor(modelKey, hasRefs) {
   const m = MODELS[modelKey];
   if (m.provider === 'openai') return m.openaiModel;
   if (m.provider === 'elevenlabs') return m.elevenModel;
-  return hasRefs ? m.kie.i2i : m.kie.t2i;
+  return hasRefs ? m.kie.ref || m.kie.i2i : m.kie.t2i;
 }
 
 // The OpenAI request for one GPT image: generations without references, edits with them (sent as image[] files).
@@ -424,12 +686,14 @@ export function buildOpenAIRequest(modelKey, settings, promptSent, refCount = 0)
 
 // The createTask body for one KIE task. refUrls are KIE-hosted URLs in Image 1..N order. draftTaskId is the KIE task
 // id of the draft a final is rendered from (settings.draft_of names that draft's clip; worker/submit.js looks it up).
-export function buildKieRequest(modelKey, settings, promptSent, { refUrls = [], startUrl = null, endUrl = null, draftTaskId = null } = {}) {
+// sourceUrl is the file an upscaler takes (a signed link, worker/upscale.js upscaleUrl); an upscaler gets no prompt.
+export function buildKieRequest(modelKey, settings, promptSent, { refUrls = [], videoRefUrls = [], startUrl = null, endUrl = null, draftTaskId = null, sourceUrl = null } = {}) {
   const m = MODELS[modelKey];
+  if (m.family === 'upscale') return { model: m.kie.t2i, input: m.input(settings, sourceUrl) };
   if (m.family === 'suno') return { model: m.kie.t2i, input: m.build(settings, promptSent) };
   if (m.kind === 'video' && m.build) {
-    const model = settings.draft_of && m.kie.final ? m.kie.final : startUrl ? m.kie.i2i : m.kie.t2i;
-    return { model, input: m.build(settings, promptSent, startUrl, endUrl, { refs: refUrls, draftTaskId }) };
+    const model = settings.draft_of && m.kie.final ? m.kie.final : startUrl ? m.kie.i2i : refUrls.length && m.kie.ref ? m.kie.ref : m.kie.t2i;
+    return { model, input: m.build(settings, promptSent, startUrl, endUrl, { refs: refUrls, videoRefs: videoRefUrls, draftTaskId }) };
   }
   const input = { prompt: promptSent };
   if (m.kind === 'video') {

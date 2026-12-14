@@ -52,13 +52,28 @@ export function afterCuts(t, cuts) {
   return Math.max(0, t - gone);
 }
 
-// The editor's state as the changes adjust_ad takes: one volume change per moved slider, then the cuts. Returns
-// { ops, problem }: problem is a sentence for the person when the changes can't be saved as they are.
-export function buildChanges({ volumes = {}, cuts = [], duration, stems = [] }) {
+// Add music (Christian, 2026-11-26: "separate audio clips for the voiceovers and for the music so that they can mix it
+// around"): a song from the project's bin is laid as the ad's music from where the person drags it to the end, at the
+// render's music level (worker/edits.js MUSIC_DB_DEFAULT) moved by the Music slider, never past 0 dB.
+export const MUSIC_DB = -22;
+const MUSIC_DB_MIN = -40;
+const MUSIC_DB_MAX = 0;
+
+// Where a dragged song starts: the start of the ad at the earliest, half a second before its end at the latest.
+export const musicStart = (start, deltaS, duration) => round(Math.max(0, Math.min(Math.max(0, duration - MIN_KEEP_S), start + deltaS)));
+
+// The editor's state as the changes adjust_ad takes: an added song first, then one volume change per moved slider, then
+// the cuts. Returns { ops, problem }: problem is a sentence for the person when the changes can't be saved as they are.
+export function buildChanges({ volumes = {}, cuts = [], duration, stems = [], music = null }) {
   const ops = [];
+  if (music) {
+    const db = Math.max(MUSIC_DB_MIN, Math.min(MUSIC_DB_MAX, MUSIC_DB + Number(volumes.music || 0)));
+    ops.push({ type: 'music', asset: music.asset, start_s: round(music.start_s || 0), db });
+  }
   for (const { target } of SOUNDS) {
     const db = Number(volumes[target] || 0);
     if (!db) continue;
+    if (target === 'music' && music) continue;      // the added song's own level carries it
     if (target !== 'all' && !stems.includes(target)) continue;
     ops.push({ type: 'volume', target, db });
   }
@@ -82,6 +97,7 @@ export function clock(t) {
 export function summary(ops) {
   const parts = [];
   for (const o of ops) {
+    if (o.type === 'music') parts.push(o.start_s ? `music added (${o.asset} from ${clock(o.start_s)})` : `music added (${o.asset})`);
     if (o.type === 'volume') {
       const name = SOUNDS.find((x) => x.target === o.target).label.toLowerCase();
       parts.push(`${name} ${o.db > 0 ? '+' : ''}${o.db} dB`);

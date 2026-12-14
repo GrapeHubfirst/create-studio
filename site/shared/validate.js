@@ -9,6 +9,7 @@ export function validateGenerate(req) {
   const err = (field, msg) => errors.push({ field, msg });
   const m = MODELS[req?.model_key];
   if (!m) { err('model_key', 'Pick a model'); return { ok: false, errors }; }
+  if (m.family === 'upscale') return validateUpscale(req, m);
   if (req.kind !== m.kind) err('kind', `${m.label} makes ${m.kind}s`);
   const s = req.settings || {};
   const prompt = typeof req.prompt_raw === 'string' ? req.prompt_raw.trim() : '';
@@ -79,6 +80,24 @@ function validateDraft(req, m, s, refs, err) {
     if (!m.finalRes.includes(s.resolution)) err('resolution', `A draft can only be rendered up to ${m.finalRes.join(' or ')}. For another resolution, make the clip again at that resolution`);
     if (refs.length || req.start_ref_id || req.end_ref_id) err('reference_ids', 'The final of a draft takes no images: it is the draft itself, rendered up');
   }
+}
+
+// An upscale (PRD create-studio-upscale §9.2): one file of the person's own, named by settings.upscale_of, and no
+// prompt, references or frames. The Worker also checks the file is theirs, still there, and in the upscaler's limits
+// (worker/upscale.js).
+const UPSCALE_SOURCES = ['task', 'ref', 'inbox', 'ad'];
+export function validateUpscale(req, m = MODELS[req?.model_key]) {
+  const errors = [];
+  const err = (field, msg) => errors.push({ field, msg });
+  const s = req.settings || {};
+  if (req.kind !== m.kind) err('kind', m.kind === 'video' ? 'Pick a clip' : 'Pick an image');
+  if (req.batch_size !== 1) err('batch_size', 'An upscale makes one file at a time');
+  if (m.option && !m.values.includes(String(s[m.option]))) err(m.option, `${m.label} does not offer ${s[m.option]}`);
+  const src = s.upscale_of;
+  // Task, ref and inbox ids are all UUIDs (an inbox file's id is crypto.randomUUID(), worker/inbox.js).
+  if (!src || typeof src !== 'object' || !UPSCALE_SOURCES.includes(src.type) || typeof src.id !== 'string' || !TASK_ID.test(src.id)) err('upscale_of', 'Pick a file to upscale');
+  if ((Array.isArray(req.reference_ids) && req.reference_ids.length) || req.start_ref_id || req.end_ref_id) err('reference_ids', 'An upscale takes only the file it upscales');
+  return { ok: errors.length === 0, errors };
 }
 
 const VOICE_ID = /^[A-Za-z0-9]{1,64}$/;

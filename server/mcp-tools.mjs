@@ -156,7 +156,7 @@ export async function createTools({ S, areas, SITE, ROOT, PORT, keys, data }) {
     const k = keys(); const ready = Boolean(k.kie);
     return { subscription: { status: 'trialing', paid: true, manage_url: null }, keys: { kie_saved: Boolean(k.kie), openai_saved: Boolean(k.openai), elevenlabs_saved: Boolean(k.elevenlabs), kie_last4: k.kie ? k.kie.slice(-4) : null, openai_last4: k.openai ? k.openai.slice(-4) : null, elevenlabs_last4: k.elevenlabs ? k.elevenlabs.slice(-4) : null },
       settings_url: `${base}/app`, settings_note: 'Open Create Studio, click your initial in the top right corner, then API keys.', keys_guide_url: `${base}/keys-guide.html`,
-      next_step: ready ? 'Setup is done: the KIE key is saved. Ask what the user wants to make.' : 'Ask the customer to add their KIE key under API keys, following keys_guide_url section 1. It is the only key Create Studio needs. Never ask them to paste a key into the chat.', ready, plan: 'pro', ads: null };
+      next_step: ready ? 'Setup is done: the KIE key is saved. Ask what the user wants to make.' : 'Ask the customer to add their KIE key under API keys, following keys_guide_url section 1. It is the only key Create Studio needs. Never ask them to paste a key into the chat.', ready, plan: 'pro', ads: null, in_house: false };
   };
   T.get_balance = async () => (await (await fetch(`${base}/api/balance`)).json());
   T.ask_user = ({ questions }) => { const qs = (Array.isArray(questions) ? questions : [questions]).filter(Boolean).map(String); if (!qs.length) no('Send the questions you are about to ask'); misc.ask(qs); return { json: { shown: true, questions: qs.length, asked_at: d().asked_at, next: 'Now ask the user these questions in chat, and wait for their answers.' } }; };
@@ -178,13 +178,40 @@ export async function createTools({ S, areas, SITE, ROOT, PORT, keys, data }) {
   };
   T.request_regenerate = ({ task_id, note = '' }) => { const q = dash.requestRegen(findTask(task_id), note); return { request: { id: q.id, task_id: q.task_id, note: q.note, status: q.status, created_at: q.created_at } }; };
   T.dismiss_request = ({ request_id, reason }) => { const q = d().regen_requests.find((x) => x.id === request_id) || no('That request was not found'); if (q.status !== 'open') no('That request is already closed'); q.status = 'dismissed'; q.reason = String(reason || '').slice(0, 400); q.closed_at = S.now(); S.save(); return { id: q.id, status: 'dismissed' }; };
-  T.wait_for_regen_requests = async ({ timeout_seconds = 0 }) => {
+  // Ready media: clips and ads that finished since the agent first watched, not yet acknowledged.
+  function readyMedia() {
+    const db = d();
+    if (!db.media_watch_since) { db.media_watch_since = S.now(); S.save(); }
+    const since = db.media_watch_since; const acked = new Set(db.media_acked || []);
+    const out = [];
+    for (const t of db.tasks) if (t.finished_at && t.finished_at > since && !acked.has(t.id) && ['success', 'failed'].includes(t.state)) out.push({ id: t.id, type: 'clip', kind: t.kind, name: clipItem(t).name, state: t.state, project_id: t.project_id, finished_at: t.finished_at });
+    for (const o of db.edit_outputs || []) if (o.finished_at && o.finished_at > since && !acked.has(o.id) && ['success', 'failed'].includes(o.state)) out.push({ id: o.id, type: 'ad', kind: 'video', name: o.name, state: o.state, edit_id: o.edit_id, finished_at: o.finished_at });
+    return out.sort((a, b) => a.finished_at.localeCompare(b.finished_at));
+  }
+  T.acknowledge_ready_media = ({ ids = [] }) => {
+    const list = (Array.isArray(ids) ? ids : [ids]).map(String).filter(Boolean);
+    if (!list.length) no('Send the ids of the ready media you handled');
+    const db = d(); db.media_acked = [...new Set([...(db.media_acked || []), ...list])].slice(-5000); S.save();
+    return { acknowledged: list.length, ready_left: readyMedia().length };
+  };
+  T.list_models = () => {
+    const M = MODELS_MOD.MODELS;
+    const row = (k) => { const m = M[k]; return m && { key: k, label: m.label, kind: m.kind, provider: m.provider, ratios: m.ratios, resolutions: m.resolutions || null, durations: m.durations || null, max_refs: m.maxRefs ?? null, defaults: m.defaults || {} }; };
+    return { image: MODELS_MOD.IMAGE_MODEL_KEYS.map(row).filter(Boolean), video: MODELS_MOD.VIDEO_MODEL_KEYS.map(row).filter(Boolean), audio: (MODELS_MOD.AUDIO_MODEL_KEYS || []).map(row).filter(Boolean), defaults: { image: MODELS_MOD.DEFAULT_IMAGE_MODEL, video: MODELS_MOD.DEFAULT_VIDEO_MODEL, song: MODELS_MOD.DEFAULT_SONG_MODEL, voice: MODELS_MOD.DEFAULT_VOICE_MODEL } };
+  };
+  // Rendr's agent guide: one session_watch call held open (no timeout_seconds), known_request_ids for requests the agent is
+  // already handling, and ready media (finished clips and ads) acknowledged with acknowledge_ready_media.
+  T.wait_for_regen_requests = async ({ timeout_seconds = 0, session_watch = false, known_request_ids = [] }) => {
     misc.polled();
-    const until = Date.now() + Math.max(0, Math.min(55, Number(timeout_seconds) || 0)) * 1000;
+    const known = new Set(Array.isArray(known_request_ids) ? known_request_ids.map(String) : []);
+    const secs = session_watch && !timeout_seconds ? 55 : Number(timeout_seconds) || 0;
+    const until = Date.now() + Math.max(0, Math.min(55, secs)) * 1000;
+    const fresh = (w) => ({ items: w.items.filter((q) => !known.has(q.id)), edit_requests: w.edit_requests.filter((q) => !known.has(q.id)), launch_requests: w.launch_requests.filter((q) => !known.has(q.id)), plan_requests: w.plan_requests.filter((q) => !known.has(q.id)) });
     for (;;) {
-      const w = waitingLists();
-      if (w.items.length || w.edit_requests.length || w.launch_requests.length || w.plan_requests.length) return { ...w, timed_out: false };
-      if (Date.now() >= until) return { ...w, timed_out: true };
+      if (session_watch) misc.polled();
+      const all = waitingLists(); const w = fresh(all); const ready = session_watch ? readyMedia() : [];
+      if (w.items.length || w.edit_requests.length || w.launch_requests.length || w.plan_requests.length || ready.length) return { ...all, ...(session_watch ? { ready_media: ready } : {}), timed_out: false };
+      if (Date.now() >= until) return { ...all, ...(session_watch ? { ready_media: [] } : {}), timed_out: true };
       await new Promise((r) => setTimeout(r, 1000));
     }
   };

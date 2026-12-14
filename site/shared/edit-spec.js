@@ -4,9 +4,10 @@ import { FONTS } from './fonts.js';
 
 export const LIMITS = {
   adsPerCall: 10, partsPerAd: 16, clipsPerPart: 80, overlaysPerAd: 60, binItems: 500, clipsPerCall: 120,
-  // A bin file can be 1 GB. One request through Cloudflare stops at 100 MB, so a file over singleUploadBytes goes up
-  // in partBytes pieces that R2 joins (multipart); smaller files stay one request.
-  uploadBytes: 1024 * 1024 * 1024, singleUploadBytes: 95 * 1024 * 1024, partBytes: 50 * 1024 * 1024, uploadCapText: "1 GB",
+  // The one cap for every file that goes in (home_chat_revamp 6.3): 2 GB, read by every tab, the connector and the Home
+  // chat, so no other file spells it. One request through Cloudflare stops at 100 MB, so a file over singleUploadBytes
+  // goes up in partBytes pieces that R2 joins (multipart); smaller files stay one request.
+  uploadBytes: 2 * 1024 * 1024 * 1024, singleUploadBytes: 95 * 1024 * 1024, partBytes: 50 * 1024 * 1024, uploadCapText: "2 GB",
   rendersPerDay: 50, inFlight: 20, scriptChars: 8000, hookChars: 120, noteChars: 4000, reeditChars: 2000,
   fixes: 50, cuts: 50, nameChars: 24, adNameChars: 40, projectChars: 80, shotsPerAd: 450, textsPerAd: 40, soundsPerAd: 40,
   textChars: 200, adSeconds: 900,
@@ -39,6 +40,23 @@ export function nameFromFile(filename, taken = []) {
   return name;
 }
 
+// The per-ad switch on Make ads and Re-edit: Upscale (Christian's task, 2026-12-02). Off unless the person turns it on,
+// so a request without it renders exactly as before. Kept in edit_requests.looks: upscale ('2k' or '4k') sends each
+// finished ad through AD_UPSCALER at that size on the person's KIE key (worker/edits.js upscaleAd). Ads render at
+// 1080x1920 already, so 1080p is not offered. The No Silence switch was taken out (D-171): the cutter already takes
+// the pauses out, and an old request's no_silence is ignored.
+export const AD_UPSCALER = 'kie-video-upscale';
+export const AD_UPSCALE_SIZES = ['2k', '4k'];
+export function switchLooks(looks) {
+  const out = {};
+  const up = looks?.upscale;
+  if (up != null && up !== false && up !== '') {
+    if (!AD_UPSCALE_SIZES.includes(up)) throw new Error('looks.upscale must be "2k" or "4k"');
+    out.upscale = up;
+  }
+  return out;
+}
+
 // The editing styles the person can pick on Make ads (Christian, 2026-10-30). Each id is a recipe in
 // worker/recipes.js, so the request tells their AI which recipe to read.
 // Style ids that were renamed: an old request or Re-edit that names one still gets its recipe (UGC was split from
@@ -46,6 +64,10 @@ export function nameFromFile(filename, taken = []) {
 export const STYLE_ALIASES = { 'ugc-voiceover-broll': 'voiceover-broll' };
 export const EDIT_STYLES = [
   { id: 'animation', title: 'Animated', line: 'A cartoon or 3D world, one voice start to finish, a new picture every 2 seconds.' },
+  // The two styles of 2026-11-30 (Christian, tasks T-281 and T-282), beside Animated as in the poster grid he approved:
+  // drawn stills that slowly zoom and pan under a storyteller, and the Zack D Films blue studio walkthrough.
+  { id: 'hand-drawn', title: 'Hand-drawn Stories', line: "Colored pencil drawings slowly zoom and pan as a storyteller explains it like you're five." },
+  { id: '3d-explainer', title: '3D Explainer', line: 'Glossy 3D people on a blue studio, a fast narrator showing how the product works part by part.' },
   { id: 'authority', title: 'Authority figure', line: 'A doctor or expert names the problem, explains the cause, then recommends you.' },
   { id: 'drama', title: 'Drama', line: 'A movie-style story: someone gets humiliated, finds the product, gets the payoff.' },
   { id: 'podcast', title: 'Podcast & Interview', line: 'Host and guest on mics, cuts to whoever talks, proof pops up on screen.' },
@@ -54,6 +76,11 @@ export const EDIT_STYLES = [
   { id: 'ugc', title: 'UGC', line: 'A real-looking customer films themselves on a phone: a demo, try-on, routine or story.' },
   { id: 'voiceover-broll', title: 'Voiceover with B-roll', line: 'One voice over a stream of clips that each show the line being said.' },
   { id: 'vsl', title: 'VSL', line: 'A full video sales letter: hook, story, cause, proof, offer, over B-roll.' },
+  // A short viral organic product video (Christian, 2026-11-26, the Organic tab): a hook, the product working, a song.
+  { id: 'organic', title: 'Organic', line: 'A short viral organic product video: a scroll stopping hook, the product working, a song.' },
+  // A format none of the others fit (Christian, 2026-11-25): no house recipe, the winning ad or the description is the
+  // guide. Last, as in the poster grid Christian approved on 2026-11-30: it has no look of its own, so no example clip.
+  { id: 'other', title: 'Other', line: "A format none of these fit. Your AI agent copies the winning ad's own format as it is." },
 ];
 
 // ---- Looks --------------------------------------------------------------------------------------
@@ -81,6 +108,8 @@ export const LOOK_PRESETS = {
     black_box: { label: 'Black box', font: SYSTEM, size: 61, color: '#FFFFFF', outline: null, box: { color: '#000000', opacity: 1 }, uppercase: false, y: 0.5, pop: false },
     speaker: { label: 'Speaker', font: SPEAKER, size: 88, color: '#FFFFFF', outline: { color: '#000000', width: 6 }, box: null, uppercase: false, y: 0.5, pop: false },
     ugc: { label: 'UGC', font: SYSTEM, size: 76, color: '#FFFFFF', outline: { color: '#000000', width: 6 }, box: null, uppercase: true, y: 0.5, pop: false },
+    // TikTok's own caption look, for an organic video's one caption near the top: white, a thin black outline, 1 or 2 lines.
+    tiktok: { label: 'TikTok', font: SYSTEM, size: 58, color: '#FFFFFF', outline: { color: '#000000', width: 3 }, box: null, uppercase: false, y: 0.16, width: 0.86, pop: false },
   },
 };
 // The 4 caption presets before 2026-11-04, kept so old ads' Re-edits and the concept recipes that name them still
@@ -196,9 +225,45 @@ function checkMoment(m, at, parts, { optional = false } = {}) {
     if (m.occurrence != null && !(Number.isInteger(m.occurrence) && m.occurrence >= 1 && m.occurrence <= 50)) throw new Error(`${at}.occurrence must be 1 to 50`);
     return { after_words: m.after_words.trim(), part: m.part ?? null, occurrence: m.occurrence ?? 1 };
   }
+  // The start of one part on the finished ad (2026-11-26, Organic): a caption or the song's drop on a clip's first frame.
+  if (isObj(m) && m.part_start != null) {
+    if (!(Number.isInteger(m.part_start) && m.part_start >= 0 && m.part_start < parts)) throw new Error(`${at}.part_start must be a part index of this ad`);
+    return { part_start: m.part_start };
+  }
   if (isObj(m) && num(m.at_s, 0, 3600)) return { at_s: m.at_s };
   if (isObj(m) && num(m.from_end_s, 0.01, 3600)) return { from_end_s: m.from_end_s };
-  throw new Error(`${at} must be {after_words: "...", occurrence?}, {at_s: seconds} or {from_end_s: seconds}`);
+  throw new Error(`${at} must be {after_words: "...", occurrence?}, {part_start: part index}, {at_s: seconds} or {from_end_s: seconds}`);
+}
+
+// A still picture's slow move (2026-11-30, the Hand-drawn Stories guide, measured on its winners): one zoom or one pan
+// spread evenly over the whole shot, centered. Zoom in grows the picture from 1 to scale, zoom out from scale to 1. A
+// pan holds the picture at scale and moves the view distance times the frame's width (left, right) or height (up,
+// down) in that direction, so "right" slides the picture left; the distance can be at most scale minus 1, or the
+// picture's edge would show. The winners: about 5 to 6% zoom and 4 to 4.75% pan a shot, so the defaults are 1.06 and 0.045.
+// The shapes a finished ad renders at (2026-12-02), as width:height. 9:16 (1080x1920) is every ad before; the others
+// keep 1080 pixels on their short side (render/edit.py SIZES).
+export const AD_RATIOS = ['9:16', '4:5', '1:1', '16:9'];
+
+export const MOVE = { scale: 1.06, distance: 0.045, scaleMin: 1.01, scaleMax: 1.3, distanceMin: 0.005, distanceMax: 0.3 };
+const ZOOMS = ['in', 'out'];
+const PANS = ['left', 'right', 'up', 'down'];
+function checkMove(m, at, kind) {
+  if (m == null) return null;
+  const how = `${at} must be {zoom: "in"|"out", scale?} or {pan: "left"|"right"|"up"|"down", distance?, scale?}`;
+  if (!isObj(m)) throw new Error(how);
+  if (kind !== 'image') throw new Error(`${at} is for a still picture (an image shot). A video shot moves on its own`);
+  if ((m.zoom != null) === (m.pan != null)) throw new Error(how);
+  const scale = m.scale ?? MOVE.scale;
+  if (!num(scale, MOVE.scaleMin, MOVE.scaleMax)) throw new Error(`${at}.scale must be ${MOVE.scaleMin} to ${MOVE.scaleMax} (1.06 is a 6% zoom)`);
+  if (m.zoom != null) {
+    if (!ZOOMS.includes(m.zoom)) throw new Error(`${at}.zoom must be "in" or "out"`);
+    return { zoom: m.zoom, scale };
+  }
+  if (!PANS.includes(m.pan)) throw new Error(`${at}.pan must be "left", "right", "up" or "down"`);
+  const distance = m.distance ?? MOVE.distance;
+  if (!num(distance, MOVE.distanceMin, MOVE.distanceMax)) throw new Error(`${at}.distance must be ${MOVE.distanceMin} to ${MOVE.distanceMax} of the frame`);
+  if (distance > scale - 1 + 1e-9) throw new Error(`${at}.distance can be at most scale minus 1 (${+(scale - 1).toFixed(3)} at scale ${scale}), or the picture's edge shows. Raise scale or lower distance`);
+  return { pan: m.pan, distance, scale };
 }
 
 // Checks a render spec against the project's active bin ([{name, kind}]). Returns {ads, shared} with every look
@@ -247,7 +312,10 @@ export function checkSpec(spec, bin, { reedit = false } = {}) {
         const start = si === 0 ? { at_s: 0 } : checkMoment(sh.start, `${sat}.start`, 1);
         const from_s = sh.from_s ?? 0;
         if (!num(from_s, 0, 3600)) throw new Error(`${sat}.from_s must be seconds into the clip`);
-        return { clip: c.name, kind: c.kind, start, from_s, punch: Boolean(sh.punch), flash: Boolean(sh.flash) };
+        // move: a still picture's slow zoom or pan over its whole slot (checkMove); punch is a fixed crop, not a move.
+        const move = checkMove(sh.move, `${sat}.move`, c.kind);
+        if (move && sh.punch) throw new Error(`${sat} has a move, so it takes no punch (a fixed 115% crop)`);
+        return { clip: c.name, kind: c.kind, start, from_s, punch: Boolean(sh.punch), flash: Boolean(sh.flash), ...(move ? { move } : {}) };
       });
       // A finished audio-led ad is stored with parts: [], so an empty list passes when its spec is sent back.
       if (ad.parts != null && !(Array.isArray(ad.parts) && !ad.parts.length)) throw new Error(`${at} has a master track, so it takes shots, not parts`);
@@ -316,11 +384,23 @@ export function checkSpec(spec, bin, { reedit = false } = {}) {
   if (spec.grade != null && typeof spec.grade !== 'boolean') throw new Error('grade must be true or false');
   let music = null;
   if (spec.music != null) {
-    if (!isObj(spec.music)) throw new Error('music must be {asset, volume_db}');
+    if (!isObj(spec.music)) throw new Error('music must be {asset, volume_db, duck?, drop_s?, drop_at?}');
     const b = item(spec.music.asset, 'music.asset', ['audio']);
     const volume_db = spec.music.volume_db ?? -22;
-    if (!num(volume_db, -40, -6)) throw new Error('music.volume_db must be -40 to -6');
+    if (!num(volume_db, -40, 0)) throw new Error('music.volume_db must be -40 to 0');
     music = { asset: b.name, volume_db };
+    // An organic video's song (2026-11-26): undimmed under the clips' own sounds (duck false), and lined up so the
+    // song's second drop_s plays at the ad's moment drop_at (its payoff). Without these keys the song is laid as before.
+    if (spec.music.duck != null) {
+      if (typeof spec.music.duck !== 'boolean') throw new Error('music.duck must be true or false');
+      if (!spec.music.duck) music.duck = false;
+    }
+    if ((spec.music.drop_s == null) !== (spec.music.drop_at == null)) throw new Error('music.drop_s and music.drop_at go together');
+    if (spec.music.drop_s != null) {
+      if (!num(spec.music.drop_s, 0, LIMITS.adSeconds)) throw new Error(`music.drop_s must be 0 to ${LIMITS.adSeconds} seconds into the song`);
+      music.drop_s = spec.music.drop_s;
+      music.drop_at = checkMoment(spec.music.drop_at, 'music.drop_at', LIMITS.partsPerAd);
+    }
   }
   let caption_fix = null;
   if (spec.caption_fix != null) {
@@ -333,7 +413,9 @@ export function checkSpec(spec, bin, { reedit = false } = {}) {
     return { clip: item(c.clip, `cuts[${i}].clip`, ['video']).name, from: c.from, to: c.to, why: typeof c.why === 'string' ? c.why.slice(0, 200) : 'marked by Claude' };
   });
   if (cuts.length > LIMITS.cuts) throw new Error(`cuts takes at most ${LIMITS.cuts}`);
-  return { ads: outAds, shared: { captions, hook_look, grade: spec.grade ?? true, music, caption_fix, cuts } };
+  // The ad's shape. Left out, the Worker uses the shape of the plan the project was made from, else 9:16.
+  if (spec.ratio != null && !AD_RATIOS.includes(spec.ratio)) throw new Error(`ratio must be ${AD_RATIOS.join(', ')}`);
+  return { ads: outAds, shared: { captions, hook_look, grade: spec.grade ?? true, music, caption_fix, cuts, ...(spec.ratio != null ? { ratio: spec.ratio } : {}) } };
 }
 
 // Every bin name a checked ad needs, so the Worker stages only those files.

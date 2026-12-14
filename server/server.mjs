@@ -66,7 +66,7 @@ const store = createStore(path.join(HERE, '..'));
 const localApi = createHttpRouter();
 const areas = {};
 const areaOpts = { SITE, ROOT: path.join(HERE, '..'), PORT, hasKey: (provider) => Boolean(keys[provider]), keys: () => keys, data };
-for (const name of ['misc', 'dashboard', 'brands', 'plans', 'swipe', 'edits', 'uploader', 'generate']) {
+for (const name of ['misc', 'dashboard', 'brands', 'plans', 'swipe', 'edits', 'uploader', 'generate', 'rendr']) {
   const mod = await import(pathToFileURL(path.join(HERE, 'api', name + '.mjs')).href);
   areas[name] = await mod[name + 'Api'](localApi, store, areas, areaOpts);
 }
@@ -160,6 +160,10 @@ const routes = {
   'GET /api/health': async (_req, res) => json(res, 200, { ok: true, local: true }),
 
   'GET /api/me': async (_req, res) => json(res, 200, {
+    // Rendr's newer fields: no free-ad offer, no earn popup, setup done, and no in-house switch (the clone keeps own keys).
+    free_ad: { offer: false, paused: false, cap: 500, free_ad: null },
+    earn_popup: { days: [], push_at: null },
+    setup: null, inhouse_switch: null,
     email: account.email || 'local@localhost', role: account.role || 'customer',
     last_viewed_task_id: null, last_downloaded_task_id: null,
     account: {
@@ -171,7 +175,11 @@ const routes = {
       openai_key_last4: keys.openai ? keys.openai.slice(-4) : null,
       elevenlabs_key_last4: keys.elevenlabs ? keys.elevenlabs.slice(-4) : null,
       plan: account.plan || 'pro',
-      billing: { interval: 'month', ads: null, offer: null, starter_offer: null },
+      billing_mode: 'own_keys', locked: null,
+      limits: { plan: account.plan || 'pro', grandfathered: false, ads_a_month: null, monthly_rd: 0, jobs_at_once: 15,
+        seats_included: 1, auto_mode: true, free_repairs: 125, ai_ads_included: 0 },
+      billing: { interval: 'month', ads: null, offer: null, code_ok: false, starter_offer: null, upgrade: null, upgrades: [],
+        switch: { eligible: false, reason: 'local', current: null, starter: null, choices: [], card: null, pending: null } },
       claude_connected: account.claude_connected ?? false, agent_apps: [],
       agent_seen_at: account.agent_seen_at || null,
     },
@@ -329,7 +337,11 @@ function localSession() {
 }
 function localUser() {
   const rec = readJson(path.join(LIVE_STATE, 'supabase-user.json'), null);
-  try { return JSON.parse(rec.body); } catch { return { id: 'local', email: account.email || 'local@clone', user_metadata: {}, created_at: null }; }
+  let u;
+  try { u = JSON.parse(rec.body); } catch { u = { id: 'local', email: account.email || 'local@clone', user_metadata: {}, created_at: null }; }
+  // The name the person chose on first run (account.json `name`) is what the header shows.
+  if (account.name) u.user_metadata = { ...(u.user_metadata || {}), full_name: account.name, name: account.name };
+  return u;
 }
 function bootstrapPage(search = '') {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Create Studio</title>
@@ -386,6 +398,10 @@ const server = http.createServer(async (req, res) => {
     return err(res, 403, 'owner_only', 'Only Christian can use this');
   }
 
+  // CLONE_LOG_API=1 logs every /api answer that is not a 2xx, to find routes the mirrored app calls that are missing.
+  if (process.env.CLONE_LOG_API === '1' && pathname.startsWith('/api/')) {
+    res.on('finish', () => { if (res.statusCode >= 300) console.log('[api]', res.statusCode, req.method, pathname + url.search); });
+  }
   if (req.method !== 'GET' && pathname.startsWith('/api/')) {
     console.log(new Date().toISOString(), req.method, pathname, 'port', req.socket.remotePort, 'ref', req.headers.referer || '-', 'ua', (req.headers['user-agent'] || '-').slice(0, 60));
   }
@@ -456,6 +472,23 @@ const server = http.createServer(async (req, res) => {
     return res.end(body);
   }
   // Subscription / billing UI hidden in the clone (server/clone-overlay.css), linked into the studio page below.
+  // First-run name: the app asks once what to call the person and keeps it in account.json (never in the repo).
+  if (pathname === '/api/local/profile') {
+    if (req.method === 'GET') return json(res, 200, { name: account.name || null });
+    if (req.method === 'POST') {
+      let raw = ''; for await (const c of req) raw += c;
+      let name = ''; try { name = String(JSON.parse(raw || '{}').name || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 60); } catch {}
+      if (!name) return json(res, 400, { error: 'name_required' });
+      account = { ...readJson(path.join(HERE, '..', 'account.json'), {}), name };
+      writeJson(path.join(HERE, '..', 'account.json'), account);
+      return json(res, 200, { name });
+    }
+  }
+  if (req.method === 'GET' && pathname === '/__clone.js') {
+    const body = fs.readFileSync(path.join(HERE, 'clone-overlay.js'));
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
+    return res.end(body);
+  }
   if (req.method === 'GET' && pathname === '/__clone.css') {
     const body = fs.readFileSync(path.join(HERE, 'clone-overlay.css'));
     res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
@@ -463,9 +496,19 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && /^\/app(\/|\/index\.html)?$/.test(pathname)) {
     const html = fs.readFileSync(path.join(SITE, 'app', 'index.html'), 'utf8')
-      .replace('</head>', '  <link rel="stylesheet" href="/__clone.css">\n</head>');
+      .replace('</head>', '  <link rel="stylesheet" href="/__clone.css">\n  <script src="/__clone.js" defer></script>\n</head>');
     const body = Buffer.from(html);
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
+    return res.end(body);
+  }
+
+  // Rendr's config turns on in-house billing (Rendr Dollars) and ends own keys on a date. The clone runs on its own keys,
+  // so it is served with those two switched off; site/config.js itself stays byte-identical to live.
+  if (req.method === 'GET' && pathname === '/config.js') {
+    const src = fs.readFileSync(path.join(SITE, 'config.js'), 'utf8')
+      .replace('"inhouseLive":true', '"inhouseLive":false').replace(/,"keysEndAt":"[^"]*"/, '');
+    const body = Buffer.from(src);
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Content-Length': body.length, 'Cache-Control': 'no-store' });
     return res.end(body);
   }
 

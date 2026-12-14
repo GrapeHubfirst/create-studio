@@ -1,8 +1,8 @@
 // The tutorial videos (2026-11-19, Christian: "a glass UI container with an X in the top left ... telling them that
 // this is the tutorial and they can watch it"). One glass pop-up plays a tab's video; the same pop-up lists every video
-// for Tutorial videos in the account menu. web/tour.js opens a tab's video by itself the first time, before its text
-// walkthrough; Watch tutorial in the page header replays it. The list of videos is web/shared/tutorial-videos.js.
-import { VIDEOS, videoSrc, posterSrc } from './shared/tutorial-videos.js';
+// for Tutorial videos in the account menu. Watch tutorial in the page header plays the open tab's video. web/tour.js
+// opened a tab's video by itself the first time until D-173 (AUTO_VIDEOS in web/shared/tutorial-videos.js). The list of videos is web/shared/tutorial-videos.js.
+import { VIDEOS, SETUP_VIDEO_ON, videoSrc, posterSrc } from './shared/tutorial-videos.js';
 
 const X_ICON = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>';
 const PLAY_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
@@ -61,11 +61,11 @@ export class Tutorials {
     const q = (s) => this.root.querySelector(s);
     q('#tut-kicker').textContent = 'Tutorials';
     q('#tut-title').textContent = 'Tutorial videos';
-    q('#tut-text').textContent = 'A short video for each part of Create Studio. Pick one to watch.';
+    q('#tut-text').textContent = 'A short video for each part of Rendr. Pick one to watch.';
     q('#tut-all').hidden = true;
     q('#tut-frame').hidden = true;
     const list = q('#tut-list');
-    list.innerHTML = Object.entries(VIDEOS).map(([tab, v]) => `<button type="button" class="tut-card" data-tab="${tab}">
+    list.innerHTML = Object.entries(VIDEOS).filter(([tab]) => tab !== 'setup' || SETUP_VIDEO_ON).map(([tab, v]) => `<button type="button" class="tut-card" data-tab="${tab}">
         <span class="tut-thumb"><img src="${posterSrc(v)}" alt="" loading="lazy"><span class="tut-play">${PLAY_ICON}</span></span>
         <span class="tut-name">${v.title}</span></button>`).join('');
     list.querySelectorAll('.tut-card').forEach((b) => b.addEventListener('click', () => this.open(b.dataset.tab, { fromList: true })));

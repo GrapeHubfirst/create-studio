@@ -12,6 +12,12 @@ export async function flipAuto(isOn, { confirm, save, latest }) {
   return (await save(true)) === true;
 }
 
+// A paying in-house account owner (GET /api/me) makes every ad from one Make ad yes and one charge, with no switch: the
+// page hides it and the Plan tab always runs the whole ad (worker/auto.js wholeAd, which refuses the switch for them).
+// Turning it off once showed the old per-step yes buttons, which charge per step, until the next read (r2 review,
+// 2026-12-07). A team member (role 'member') is not one.
+export const makeAdOwner = (me) => me?.role === 'customer' && me.account?.billing_mode === 'in_house' && me.account?.paid === true;
+
 // What the switch shows after the server's word on it (D-88), or null to leave it as it is. The page asks the server
 // every 10 seconds and on coming back to the window, so no open window says off while the account says on. `server` is
 // true or false; anything else means the switch could not be read just now, and the page keeps what it shows. While a
@@ -24,4 +30,10 @@ export const followSwitch = (shown, server, busy = false) => (typeof server !== 
 // switch. The two steps that once dropped the balances are gone with them (D-87: they live on the membership card).
 // 'tight' (2026-11-15) narrows the space inside each tab before the pill is made to scroll: the Swipe tab made the
 // owner's bar 12 tabs, and at 1280 wide the last one ran past the pill.
-export const FIT_STEPS = ['short', 'dot', 'tight', 'squeeze'];
+// 'narrow' (2026-11-26) trims each tab's sides a little more: the Organic tab made the owner's bar 13 tabs, which overflowed at 1280.
+// 'slim' (2026-11-27) trims them once more: the Upscale tab made the owner's bar 14 tabs, which overflowed at 1280.
+// 'snug' (2026-11-28) trims the last of the sides and the type a little: the Realistic UGC tab made it 15 tabs.
+// 'pron' (2026-12-02, D-174) shortens the Pronunciation dictionary button beside the status to "Pronunciations", before
+// any tab is trimmed. Since 2026-12-03 it comes before 'dot': the status reads bolder (Christian: "too hard to see"), so
+// its short words keep their place and the button gives way first.
+export const FIT_STEPS = ['short', 'pron', 'dot', 'tight', 'narrow', 'slim', 'snug', 'squeeze'];

@@ -1,0 +1,1081 @@
+/* The Home tab (web/home.js), redesigned 2026-12-08 after Christian's staging review ("too cheap", "off-centered"): a chat
+   that reads like Claude.ai or ChatGPT on Rendr's Platinum page. Paper white for what floats (the chat bar, the cards, the
+   member's bubbles), the AI's replies as plain text on the page, the app's black pill for every main action, and the accent
+   only as small marks (2026-12-08, "too overpowering"): the spinner, dots, tiny icons, keyboard focus rings and a faint
+   tint in a shadow. Since round 7 (W3, 2026-12-10) the accent is the app's black, so the page is platinum, white and black
+   and nothing else. Every large or filled surface stays platinum, paper or black. The conversation column is centered on the
+   screen, not on the space beside the rail: the rail's width is mirrored by an empty track on the other side. The tab
+   colours, glass, lacquer, radius, shadow, motion and face are the app's tokens on :root in web/liquid.css (round 6, W1,
+   2026-12-10: Home's design language became the whole app's); this block keeps only Home's own sizes. The floating surfaces
+   are white glass. Since E6 the page steps down one size under 1500px wide or 940px tall (--hm-step, the token block). */
+#page-home {
+  /* The size step (E6, 2026-12-09, "on the smaller screens everything just looks so cramped and blown up"): one token the
+     whole page reads. 0 on a big screen (nothing changes at 2560), 1 under 1500px wide or 940px tall, where type steps down
+     about 7 percent (16 to 15, 15 to 14), paddings and heights about 15 percent, the rail to 232px, the column to 700px,
+     the frame tiles to 150px tall and the glows smaller and quieter. --hm-t is one type pixel and --hm-s one space pixel at
+     the step: a size written calc(15 * var(--hm-t)) is 15px at step 0 and 14px at step 1. The dock has its own earlier step
+     (--hm-dstep, under 1700px), because with the rail open its band at 1536 is narrower than 16 labelled items at full size. */
+  /* Since round 9 (R5, brief M17; Christian 12-10 11:07 pm: "this is a macbook screen and its super cramped so everything
+     needs to be auto zoomed out on whatever aspect ratio they are using") the step, --hm-t and --hm-s sit on :root in
+     web/liquid.css, keyed to the viewport's width and height with clamp(), so every tab reads them. Only the dock step stays here. */
+  --hm-dstep: 0;
+  /* The essence (E5): the accent is felt before it is seen. Two still glows on the page (one top right, one low behind the
+     dock, under 10 percent at their brightest), a faint tint in every glass panel, a thin edge light on a card's top edge.
+     A shade change is one edit here; pulling one back is one line. Static: the same in the reduced-motion path. The glows
+     are neutral light on the Platinum base (white since round 7, W3: no accent, black only), never dark and never a hue, and
+     they follow the screen (vmin, capped at the 2560 size) and drop 3 points of alpha at the step, so at 1440 by 900 they are
+     smaller and quieter (E6). */
+  --hm-glow-a: radial-gradient(min(680px, 62vmin) min(440px, 40vmin) at 82% 6%, rgba(255, 255, 255, calc(0.09 - 0.03 * var(--hm-step))), rgba(255, 255, 255, 0) 70%);
+  --hm-glow-b: radial-gradient(min(960px, 88vmin) min(400px, 36vmin) at 50% 104%, rgba(255, 255, 255, calc(0.1 - 0.03 * var(--hm-step))), rgba(255, 255, 255, 0) 70%);
+  --hm-w: calc(760px - 60px * var(--hm-step));
+  color: var(--hm-ink); font-size: calc(16 * var(--hm-t)); line-height: 1.6;
+}
+@media (max-width: 1699px) { #page-home { --hm-dstep: 1; } }
+/* Usage and Top up joined the dock beside Settings (12-11): 18 labelled items need 1016px at the step above, more than a small
+   (non-full-screen) window gives, where the dock would drop its labels. A step between 1 and 2 keeps them down to about 990px wide. */
+@media (max-width: 1059px) { #page-home { --hm-dstep: 1.3; } }
+main > section#page-home { padding: 0 6px; }
+/* On Home the glass page runs to the bottom edge of the screen (no bottom margin, square bottom corners), so the dock can
+   sit at the bottom of the screen the way he asked (2026-12-09: "the MacBook bar should be at the bottom of my screen"). */
+main:has(#page-home:not([hidden])) { padding-bottom: 0; margin-bottom: 0; border-end-start-radius: 0; border-end-end-radius: 0; }
+/* The top tab strip is hidden on every tab (round 5, C7, Christian 12-10 1:00 am), never removed: the dock carries every tab it
+   carried, in the same groups and order, Home first, and home.js keeps reading the bar for them (deckGroups). The logo and the
+   top-right items (the pronunciation pill, Auto mode, the avatar) stay. app.js writes the open tab on the body (setTab). Since the
+   one workspace (round 6, W2) the Home frame is on every tab: a tab's section opens in the panel .hm-work inside the frame's
+   middle column (web/workspace.js), the rail beside it and the dock under it, so nothing is fixed at the foot any more. */
+body[data-tab] .topbar .tabs { display: none; }
+body[data-tab] .topbar { grid-template-columns: 1fr auto; } /* the logo left, the top-right items right, with no middle column to centre them in */
+/* On a Create tab the fixed composer (theme.css) floats over the foot of the workspace panel, centred on it and clear of the dock:
+   workspace.js fit writes the panel's centre line, width and the room under it on the body as --ws-x, --ws-w and --ws-b. */
+body[data-tab]:not([data-tab="home"]) .composer { left: var(--ws-x, 50%); bottom: var(--ws-b, calc(20px + env(safe-area-inset-bottom, 0px))); width: min(1120px, calc(var(--ws-w, 100%) - 40px)); } /* 1120 since round 7 (W10): the pill row, the price and Make on one line at 1280 wide */
+/* While the panel opens (round 8, W12, brief L10; Christian's screenshot 40: the Image composer drawn in a 50 px column while the
+   panel was still the dock item's size) the composer is out of sight: workspace.js marks the body for the motion and clears the
+   mark when the panel is 80 percent grown, where the panel's own words fade in. */
+body.ws-motion .composer { opacity: 0; transition: none; }
+/* The two glossy corner loops (liquid.js) showed through Home's thin glass as big dark grey blurs at the edges of the page,
+   the "blown up" look at 1440 by 900 (Christian, 2026-12-09, 6:50 pm). The frame is on every tab now (W2), so the loops are
+   off on every tab. One line to bring them back (E6). */
+body[data-tab] .lq-shape { display: none; }
+
+/* ---- The frame: rail | conversation | an empty track as wide as the rail, so the conversation sits in the middle of the
+   screen. The conversation's own box spans the last two tracks, so the thread scrolls from anywhere on the right and its
+   scroll bar sits at the page's edge; its column is pulled back to the middle track by --hm-off. ---- */
+.hm { --rail: calc(268px - 36px * var(--hm-step)); position: relative; display: grid; grid-template-columns: var(--rail) minmax(0, 1fr) var(--rail); grid-template-rows: minmax(0, 1fr);
+  height: calc(100dvh - var(--hm-top, 64px)); min-height: calc(560px - 120px * var(--hm-step)); padding: 4px 14px 8px; box-sizing: border-box; background: var(--hm-glow-a), var(--hm-glow-b); }
+/* --hm-top is the frame's own distance from the top of the document (the top bar, and any banner above it), written by
+   home.js fitFrame, so the frame ends at the bottom of the screen whatever sits above it. 64px is the bare top bar. */
+.hm.rail-off { grid-template-columns: 0 minmax(0, 1fr) 0; }
+.hm.rail-off .hm-rail { display: none; }
+.hm-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hm button, .hm textarea, .hm input { font-family: inherit; }
+/* The body token (round 7, W8): running prose only, the member's message, the AI's answer, what is being typed into the bar and
+   a script's text. Every other word in the frame (headings, buttons, labels, chips, the dock, the rail) inherits the UI face.
+   Since round 8 (W12, brief L1) the token reads the UI face, Archivo, so one face is on the whole page; the rule stays so prose
+   can get its own face again with one line in liquid.css. */
+.hm-me, .hm-ai, .hm .hm-input, .hm-items details p { font-family: var(--font-body); }
+/* Text inputs are left out since round 7 (W10): liquid.css gives them no ring on a click and a neutral one on a tab. */
+.hm button:focus-visible, .hm a:focus-visible, .hm summary:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 2px; }
+.hm svg { flex: none; }
+
+/* ---- The rail (E5, 2026-12-09, "it looks like shit, it's not liquid"): one glass panel, the same glass as the chat bar,
+   holding the New chat pill, the chats under quiet day headers, and the What Rendr knows box. Rows are 34px at 13px with a
+   4px gap and no box of their own; the open chat is the one tinted row with a 3px lacquer bar at its start and a heavier
+   title; hover lifts a row the way a dock item lifts. Titles stay on one line, cut by an ellipsis under a soft fade, never
+   wrapped or cut mid-letter. The list scrolls on its own with no scrollbar and fades out at its foot. ---- */
+.hm-rail { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding: 10px; box-sizing: border-box; border-radius: 20px;
+  background: linear-gradient(var(--hm-tint), var(--hm-tint)), rgba(255, 255, 255, 0.6); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.06), 0 10px 24px -18px rgba(20, 20, 30, 0.35); }
+.hm-rail-top { display: flex; align-items: center; gap: 6px; }
+/* New chat: the app's black pill with white words (round 5, D2, Christian 2026-12-09: "I don't think the blue should be big
+   buttons. It should just be background stuff, like shadows and outlines"). No button on Home carries the accent. */
+.hm-new { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 8px; height: calc(36px - 4px * var(--hm-step)); padding: 0 14px; border: 0; border-radius: 999px; background: var(--hm-black); color: #F5F5F7;
+  box-shadow: var(--hm-black-edge); font-size: 13px; font-weight: 640; letter-spacing: 0.005em; cursor: pointer; transition: transform var(--hm-hover) var(--hm-out), filter var(--hm-hover) ease; }
+.hm-new:hover { transform: translateY(-1px); }
+.hm-new:active { transform: scale(0.98); }
+.hm-ico { flex: none; display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--hm-ink-3); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.hm-ico:hover { background: rgba(255, 255, 255, 0.85); color: var(--hm-ink); }
+.hm-ico.hm-panel { width: 36px; height: 36px; border-radius: 12px; color: var(--hm-ink-2); }
+.hm-chats { display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow-y: auto; padding-bottom: 22px; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 26px), transparent); }
+.hm-chats::-webkit-scrollbar { display: none; }
+.hm-gh { flex: none; padding: 12px 10px 4px; font-size: 11px; font-weight: 640; letter-spacing: 0.07em; text-transform: uppercase; color: var(--hm-ink-3); }
+.hm-gh:first-child { padding-top: 4px; }
+.hm-crow { position: relative; flex: none; display: flex; align-items: center; height: calc(34px - 3px * var(--hm-step)); border-radius: 10px; transition: transform var(--hm-hover) var(--hm-out), background-color var(--hm-hover) ease; }
+.hm-crow:hover { transform: translateY(-1px); background: rgba(255, 255, 255, 0.55); }
+.hm-crow.on, .hm-crow.on:hover { background: linear-gradient(90deg, rgba(var(--hm-accent-rgb), 0.22), rgba(var(--hm-accent-rgb), 0.08)), rgba(255, 255, 255, 0.5); box-shadow: inset 0 0 0 1px rgba(var(--hm-accent-rgb), 0.3); }
+.hm-crow.on::before { content: ""; position: absolute; inset-inline-start: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--hm-accent-fill); box-shadow: var(--hm-accent-edge); }
+.hm-chat { flex: 1 1 auto; display: flex; align-items: center; min-width: 0; height: 100%; padding: 0; padding-inline-start: 10px; padding-inline-end: 56px; border: 0; border-radius: 10px; background: none; color: var(--hm-ink-2); font-size: 13px; font-weight: 520; line-height: 1; text-align: start; cursor: pointer; }
+.hm-crow:hover .hm-chat { color: var(--hm-ink); }
+.hm-chat.on { color: var(--hm-ink); font-weight: 660; }
+/* The title: one line, an ellipsis, and a soft fade over its last letters (the RTL twin fades the other way). */
+.hm-chat-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent); }
+[dir="rtl"] .hm-chat-t { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 22px), transparent); }
+.hm-del, .hm-ren { position: absolute; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--hm-ink-3); cursor: pointer; opacity: 0; transition: opacity 150ms ease, background-color 150ms ease; }
+.hm-del { inset-inline-end: 4px; }
+.hm-ren { inset-inline-end: 28px; }
+.hm-crow:hover .hm-del, .hm-crow:focus-within .hm-del, .hm-crow:hover .hm-ren, .hm-crow:focus-within .hm-ren { opacity: 1; }
+.hm-del:hover { background: #FFFFFF; color: var(--hm-red); }
+.hm-ren:hover { background: #FFFFFF; color: var(--hm-ink); }
+.hm-del svg, .hm-ren svg { width: 13px; height: 13px; }
+@media (hover: none) { .hm-del, .hm-ren { opacity: 1; } }
+/* The mark beside a chat: where its turn stands. A breathing accent dot while it works, a check once an answer waits unread,
+   an amber dot while it waits on the member. It steps aside when the pencil and bin show on hover. */
+.hm-mark { position: absolute; inset-inline-end: 10px; display: grid; place-items: center; width: 14px; height: 14px; color: var(--hm-accent-deep); pointer-events: none; transition: opacity 150ms ease; }
+.hm-mark.working::before, .hm-mark.needs_answer::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--hm-accent); }
+.hm-mark.working::before { animation: hmBreathe 1.6s ease-in-out infinite; }
+.hm-mark.needs_answer::before { background: var(--hm-amber, #d9961b); animation: hmNeeds 1.4s ease-in-out infinite; } /* amber, and it pulses (round 8, W12, brief L5) */
+.hm-mark svg { width: 14px; height: 14px; }
+.hm-crow:hover .hm-mark, .hm-crow:focus-within .hm-mark { opacity: 0; }
+/* On touch the pencil and bin always show, so the mark never hides: it sits just past the pencil (28px + 24px) and the
+   title stops short of it, so a chat on a phone still shows that it works, has a new answer or needs the member. */
+@media (hover: none) {
+  .hm-crow .hm-mark, .hm-crow:hover .hm-mark, .hm-crow:focus-within .hm-mark { opacity: 1; inset-inline-end: 56px; }
+  .hm-chat { padding-inline-end: 72px; }
+}
+@keyframes hmBreathe { 50% { transform: scale(0.6); opacity: 0.55; } }
+@keyframes hmNeeds { 50% { opacity: 0.3; } }
+.hm-renaming { padding: 0; }
+.hm-ren-in { flex: 1 1 auto; height: 30px; margin: 0 2px; padding: 0 10px; border-radius: 9px; font-size: 13px; }
+.hm-asking { gap: 6px; height: auto; min-height: 34px; padding: 4px 4px 4px 10px; background: rgba(255, 255, 255, 0.85); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+.hm-ask { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--hm-ink); }
+.hm-yes, .hm-keep { flex: none; padding: 4px 9px; border: 0; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.hm-yes { background: #FFFFFF; color: var(--hm-red); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.hm-keep { background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); color: var(--hm-ink); }
+
+/* What Rendr knows about you: one line at the foot of the rail that opens to the rules. */
+.hm-know[hidden] { display: none; }
+.hm-know { flex: none; margin-top: auto; border-radius: 14px; background: rgba(255, 255, 255, 0.45); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.05); }
+.hm-know h2 { margin: 0; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; font-variation-settings: "wdth" 100; }
+.hm-know-h { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border: 0; border-radius: 14px; background: none; color: var(--hm-ink); font-size: 13px; font-weight: 600; text-align: start; cursor: pointer; }
+.hm-know-t { flex: 1 1 auto; min-width: 0; }
+/* How many rules the box holds, read in its line while it is folded (4.7). */
+.hm-know-n { flex: none; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: rgba(0, 0, 0, 0.07); color: var(--hm-ink-2); font-size: 11.5px; font-weight: 650; line-height: 20px; text-align: center; font-variant-numeric: tabular-nums; }
+.hm-know-n:empty { display: none; }
+.hm-know-h .hm-chev { color: var(--hm-ink-3); transform: rotate(180deg); transition: transform 200ms var(--hm-out); }
+.hm-know.open .hm-know-h .hm-chev { transform: none; }
+/* The box opens with the panel motion (10.6): the fold's one row grows from nothing on the panel duration, and the rules
+   show once it is open (hidden stays on the body for the reader; the sheet keeps it in the flow so the fold can move). */
+.hm-know-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--hm-panel) var(--hm-out); }
+.hm-know.open .hm-know-fold { grid-template-rows: 1fr; }
+#hm-know-body { display: flex; flex-direction: column; gap: 6px; min-height: 0; max-height: 200px; overflow-y: auto; padding: 0 10px 0 12px; visibility: hidden; transition: visibility 0s linear var(--hm-panel), padding-bottom var(--hm-panel) var(--hm-out); }
+#hm-know-body[hidden] { display: flex; }
+.hm-know.open #hm-know-body { padding-bottom: 10px; visibility: visible; transition: visibility 0s, padding-bottom var(--hm-panel) var(--hm-out); }
+.hm-rule.pending .hm-rule-t { color: var(--hm-ink-3); }
+.hm-rule { display: flex; align-items: center; gap: 4px; }
+.hm-rule-t { flex: 1 1 auto; min-width: 0; color: var(--hm-ink-2); font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.hm-rule.asking { gap: 6px; flex-wrap: wrap; }
+.hm-rule.asking .hm-ask { flex: 1 1 100%; font-size: 13px; color: var(--hm-ink); }
+.hm-rule.editing { flex-wrap: wrap; gap: 6px; }
+.hm-rule-in { flex: 1 1 100%; padding: 8px 12px; border-radius: 12px; font-size: 13px; }
+.hm-rule.editing .hm-btn { height: 32px; padding: 0 12px; font-size: 11px; }
+.hm-ico-del:hover { color: var(--hm-red); }
+.hm-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--hm-accent); }
+
+/* ---- The conversation ---- */
+.hm-main { --hm-off: var(--rail); grid-column: 2 / 4; grid-row: 1; position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.hm.rail-off .hm-main { --hm-off: 0px; }
+/* The two buttons at the top left: show the chats and start a new one, there only while the rail is hidden. */
+.hm-top { position: absolute; z-index: 5; top: 2px; inset-inline-start: 0; display: none; gap: 2px; }
+.hm.rail-off .hm-top { display: flex; }
+.hm-thread { position: relative; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-inline-end: var(--hm-off); scrollbar-gutter: stable both-edges; overscroll-behavior: contain;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 calc(96px - 56px * var(--hm-step)), #000 calc(100% - 20px), transparent); mask-image: linear-gradient(to bottom, transparent, #000 calc(96px - 56px * var(--hm-step)), #000 calc(100% - 20px), transparent); }
+.hm-col { width: min(100%, var(--hm-w)); margin-inline: auto; display: flex; flex-direction: column; gap: calc(26px - 12px * var(--hm-step)); padding: calc(36 * var(--hm-s)) 10px calc(30 * var(--hm-s)); box-sizing: border-box; }
+/* A chat's column starts as far down as the top fade is long, so the first row rests fully opaque and only rows that scroll under the top edge fade. */
+.hm:not(.is-empty) .hm-col { padding-top: calc(96px - 56px * var(--hm-step)); }
+/* Every turn rises in once (opacity and transform only, so it never repaints); the first few on a loaded chat step in. */
+.hm-col > * { animation: hmEnter var(--hm-enter) var(--hm-out) both; }
+.hm-col > .hm-card { animation-duration: var(--hm-card); }
+.hm-col > :nth-child(2) { animation-delay: var(--hm-stagger); } .hm-col > :nth-child(3) { animation-delay: calc(var(--hm-stagger) * 2); }
+.hm-col > :nth-child(4) { animation-delay: calc(var(--hm-stagger) * 3); } .hm-col > :nth-child(5) { animation-delay: calc(var(--hm-stagger) * 4); }
+@keyframes hmEnter { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+/* The chat is one box, .hm-chatbox (round 8, W12, brief L8): its strip (split only), the thread and the bar's wrapper (the bar, the
+   cost line, the starters). With one pane the box gives up its own layout (display: contents) and its parts are the column's
+   flex children as before; in a split it is the chat's pane, one grid area, and the pane's own size steps (below). The dock's
+   wrapper is the column's last child and is pushed to its foot, so it rests at the bottom of the screen in every state (E5). */
+.hm-chatbox { display: contents; }
+.hm-dock { flex: none; display: flex; flex-direction: column; min-height: 0; padding-inline-end: var(--hm-off); }
+.hm-deckwrap { margin-top: auto; }
+
+/* The empty chat: the greeting above the bar and the starters, together in the middle of the room above the dock. The thread
+   and the wrapper share the room above the dock's wrapper equally (since W12 the dock's wrapper is outside the bar's, so the
+   shares are even), the greeting rests at the foot of the thread and the bar at the head of the wrapper. */
+.hm.is-empty .hm-thread { flex: 1 1 0; display: flex; flex-direction: column; justify-content: flex-end; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+.hm.is-empty .hm-dock { flex: 1 1 0; }
+.hm.is-empty .hm-col { padding-bottom: 26px; }
+.hm-hello { margin: 0; font-size: calc(36px - 6px * var(--hm-step)); line-height: 1.15; font-weight: 640; letter-spacing: -0.015em; font-variation-settings: "wdth" 112; text-align: center; color: var(--hm-ink); text-wrap: balance; }
+.hm-starters { display: none; }
+/* Round 8 (brief M4): what a chat turn costs, under the box where the member starts, for an in-house member only (the
+   page sets hidden for a keys member); it shows on the empty chat alone. */
+.hm-chat-cost { display: none; }
+.hm.is-empty .hm-chat-cost:not([hidden]) { display: block; width: min(100%, var(--hm-w)); margin: calc(10 * var(--hm-s)) auto 0; text-align: center; font-size: calc(13 * var(--hm-t)); line-height: 1.5; }
+.hm.is-empty .hm-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: min(100%, calc(var(--hm-w) + 60px)); margin: calc(16 * var(--hm-s)) auto 0; }
+.hm-start { display: inline-flex; align-items: center; gap: 8px; height: calc(42px - 4px * var(--hm-step)); padding: 0 calc(16 * var(--hm-s)) 0 calc(13 * var(--hm-s)); border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.6); color: var(--hm-ink); cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); font-size: calc(14 * var(--hm-t)); font-weight: 560; white-space: nowrap; transition: background-color 150ms ease, box-shadow 150ms ease, transform 140ms var(--hm-out); }
+.hm-start svg { color: var(--hm-ink-2); }
+.hm-start:hover { background: #FFFFFF; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1), 0 8px 18px -12px rgba(20, 20, 30, 0.35); }
+.hm-start:active { transform: scale(0.97); }
+
+/* ---- The one workspace (round 6, W2; Christian 12-10 1:00 am: "they click Plan and this cool animation comes up and now the
+   Plan features are in, replacing the 'what should we build' AI chat box"). A feature's own section is moved into .hm-work-b
+   (web/workspace.js) and shown there, in the frame's middle column, with the rail beside it and the dock under it. The panel is
+   one white glass card on the page glass (no backdrop blur: a blur would make it the box every fixed thing inside a feature
+   measures from). While a feature is open the thread, the starters and the chat bar are out of the flow, and the dock's wrapper
+   gives up the room the empty chat lends it. Opening plays one motion on the card duration and the out curve: the panel is laid
+   out whole, drawn over the chat bar's box by a transform (is-grow, no transition), then released to its place (is-in) while the
+   words fade in two beats later; closing floats the panel where it was (is-out, absolute) and shrinks it into the bar as it fades.
+   Reduced motion: the same states fade and nothing moves (is-fade). ---- */
+.hm-work[hidden] { display: none; }
+.hm-work { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0 0 calc(10 * var(--hm-s)); border-radius: var(--hm-r-card); overflow: hidden; transform-origin: 50% 50%;
+  background: linear-gradient(var(--hm-tint), var(--hm-tint)), var(--hm-glass); box-shadow: var(--hm-card-edge); }
+.hm-work-b { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; padding: 0 calc(22 * var(--hm-s)) calc(22 * var(--hm-s)); box-sizing: border-box; transition: opacity var(--hm-exit) ease; }
+.hm-work-b > section { padding: 0; }
+/* The tile grid bled past the panel on both sides (theme.css .grid: a negative margin of the old page's gutter less the tile gap,
+   14px wider than the panel body at every size, so the body could scroll sideways; round 9, R5, brief M17). In the panel it sits
+   flush with the title above it. */
+.hm-work-b > section > .grid { margin-inline: 0; }
+.hm-work-b > .phead { padding: calc(18 * var(--hm-s)) 0 calc(14 * var(--hm-s)); }
+/* backwards, not both: a filling transform animation keeps the section a stacking context for as long as it is open, which
+   capped its fixed lightbox under the dock the same way (hmEnter ends at the natural state, so the picture is the same). */
+.hm-work-b.is-swap > section:not([hidden]) { animation: hmEnter var(--hm-enter) var(--hm-out) backwards; }
+/* One feature to another with the panel already open: opacity only, 150 ms, nothing moves (12-11; no shrink, no reopen). */
+@keyframes hmXfade { from { opacity: 0; } to { opacity: 1; } }
+.hm-work-b.is-xfade > section:not([hidden]) { animation: hmXfade 150ms ease backwards; }
+/* While a feature is open the whole chat box is gone (round 8, W12, brief M14: nothing of Home shows through or survives as a
+   strip), except while an opening pins its parts on screen (is-leave, below). */
+.hm.is-work .hm-chatbox { display: none; }
+.hm.is-work.is-leave .hm-chatbox { display: contents; }
+.hm.is-work .hm-thread, .hm.is-work .hm-starters, .hm.is-work .hm-bar { display: none; }
+.hm.is-work .hm-dock { flex: none; }
+/* No z-index at rest: it would make the panel a stacking context, and a feature's fixed lightbox (.modal-backdrop, z 80) would be
+   capped inside it, under the dock and the corner pill. The panel is lifted only while it moves. */
+.hm-work.is-grow { z-index: 4; transition: none; }
+.hm-work.is-grow .hm-work-b { opacity: 0; transition: none; }
+.hm-work.is-in { transition: transform var(--hm-card) var(--hm-out), border-radius var(--hm-card) var(--hm-out); will-change: transform; z-index: 4; }
+/* The words (round 8, W12, brief L10): laid out at the panel's final size from the first frame, out of sight until the panel is 80
+   percent grown (workspace.js adds is-show then), then they fade in on the exit duration; the fade runs on past the motion's end
+   because the box's own rule carries the same transition. */
+.hm-work.is-in .hm-work-b { opacity: 0; transition: none; }
+.hm-work.is-in.is-show .hm-work-b { opacity: 1; transition: opacity var(--hm-exit) ease; }
+/* One feature to another under the dock opening (brief L3): the panel shrinks into the item it came from, empty, then grows out of
+   the new item (is-grow, is-in again). */
+.hm-work.is-shrink { z-index: 6; pointer-events: none; will-change: transform; transition: transform var(--hm-card) var(--hm-out), border-radius var(--hm-card) var(--hm-out), opacity var(--hm-exit) ease calc(var(--hm-card) - var(--hm-exit)); }
+.hm-work.is-shrink .hm-work-b { opacity: 0; transition: none; }
+.hm-work.is-out { position: absolute; z-index: 6; margin: 0; pointer-events: none; transition: transform var(--hm-card) var(--hm-out), border-radius var(--hm-card) var(--hm-out), opacity var(--hm-exit) ease calc(var(--hm-card) - var(--hm-exit)); }
+.hm-work.is-fade { transition: opacity var(--hm-enter) ease; }
+.hm-work.is-fade.is-out { position: relative; }
+
+/* ---- The opening (round 7, W7; Christian 12-10 5:50 pm: "make sure that the animation is cool when it opens"). The frame's
+   data-ws-open picks one of three, each under 450 ms on the tokens (home.js OPEN_STYLE; workspace.js explains them); without
+   the attribute the round 6 bar grow above plays. While one plays, the chat (the thread, the bar, the starters) stays on screen
+   out of the flow, pinned where it stood by workspace.js (is-leave), and leaves the way the opening asks; on Home it comes back
+   into the flow and plays the return (is-return). The column clips while a panel slides past its foot, so nothing scrolls. */
+.hm.is-leave .hm-main, .hm.is-return .hm-main { overflow: clip; }
+.hm.is-work.is-leave .hm-thread, .hm.is-work.is-leave .hm-bar, .hm.is-work.is-leave .hm-starters { position: absolute; z-index: 1; margin: 0; pointer-events: none; }
+.hm.is-work.is-leave .hm-thread { display: block; padding-inline-end: 0; }
+.hm.is-empty.is-work.is-leave .hm-thread { display: flex; }
+.hm.is-work.is-leave .hm-bar { display: block; }
+.hm.is-empty.is-work.is-leave .hm-starters { display: flex; }
+/* dock: the item's box blooms into the panel over the dock (macOS). The chat is gone the moment the motion starts (round 8, W12,
+   brief L10: nothing is pinned for this opening); on Home it comes back scaling in. */
+.hm[data-ws-open="dock"] .hm-work.is-grow, .hm[data-ws-open="dock"] .hm-work.is-in { z-index: 6; }
+.hm[data-ws-open="dock"].is-return .hm-thread, .hm[data-ws-open="dock"].is-return .hm-bar, .hm[data-ws-open="dock"].is-return .hm-starters { animation: hmChatBackIn var(--hm-card) var(--hm-out) backwards; }
+/* sheet: one glass sheet rises from behind the dock on the spring and settles; the chat slides up and out; Home sends it back down. */
+.hm[data-ws-open="sheet"] .hm-work.is-in { transition: transform var(--hm-card) var(--hm-spring), opacity var(--hm-enter) ease; }
+.hm[data-ws-open="sheet"] .hm-work.is-out { z-index: 4; transition: transform var(--hm-card) var(--hm-out), opacity var(--hm-card) ease; }
+.hm[data-ws-open="sheet"].is-leave .hm-thread, .hm[data-ws-open="sheet"].is-leave .hm-bar, .hm[data-ws-open="sheet"].is-leave .hm-starters { animation: hmChatUp var(--hm-exit) var(--hm-out) forwards; }
+.hm[data-ws-open="sheet"].is-return .hm-thread, .hm[data-ws-open="sheet"].is-return .hm-bar, .hm[data-ws-open="sheet"].is-return .hm-starters { animation: hmChatDown var(--hm-card) var(--hm-out) backwards; }
+/* flip: the dock icon's clone (.hm-fly) flies into the header mark (.ws-mark, shown for this opening only) while the panel fades
+   up and its rows step in half a beat apart (20 ms), the header first; the chat fades. */
+.hm[data-ws-open="flip"] .hm-work.is-in { transition: transform var(--hm-card) var(--hm-out), opacity var(--hm-enter) ease; }
+.hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b { opacity: 1; transition: none; }
+.hm[data-ws-open="flip"] .hm-work.is-out { transition: transform var(--hm-enter) var(--hm-out), opacity var(--hm-enter) ease; }
+.hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b > .phead, .hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b > section:not([hidden]) > * { animation: hmEnter var(--hm-enter) var(--hm-out) backwards; }
+.hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b > section:not([hidden]) > :nth-child(1) { animation-delay: calc(var(--hm-stagger) / 2); }
+.hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b > section:not([hidden]) > :nth-child(2) { animation-delay: var(--hm-stagger); }
+.hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b > section:not([hidden]) > :nth-child(3) { animation-delay: calc(var(--hm-stagger) * 1.5); }
+.hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b > section:not([hidden]) > :nth-child(4) { animation-delay: calc(var(--hm-stagger) * 2); }
+.hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b > section:not([hidden]) > :nth-child(n + 5) { animation-delay: calc(var(--hm-stagger) * 2.5); }
+.hm[data-ws-open="flip"].is-leave .hm-thread, .hm[data-ws-open="flip"].is-leave .hm-bar, .hm[data-ws-open="flip"].is-leave .hm-starters { animation: hmChatOff var(--hm-enter) ease forwards; }
+.hm[data-ws-open="flip"].is-return .hm-thread, .hm[data-ws-open="flip"].is-return .hm-bar, .hm[data-ws-open="flip"].is-return .hm-starters { animation: hmChatOn var(--hm-enter) ease backwards; }
+.hm-fly { position: absolute; z-index: 7; display: grid; place-items: center; color: var(--hm-ink); pointer-events: none; transform-origin: 50% 50%; will-change: transform; }
+.hm-fly svg, .ws-mark svg { width: 100%; height: 100%; }
+.hm-fly.is-in { transition: transform var(--hm-card) var(--hm-out), opacity var(--hm-exit) ease calc(var(--hm-card) - var(--hm-exit)); }
+.ws-mark { display: none; }
+.hm[data-ws-open="flip"] .phead > div:first-child { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; }
+.hm[data-ws-open="flip"] .phead > div:first-child > :not(.ws-mark) { grid-column: 2; }
+.hm[data-ws-open="flip"] .phead .ws-mark { display: grid; grid-row: 1; width: 24px; height: 24px; color: var(--hm-ink); }
+.hm[data-ws-open="flip"] .phead .ws-mark.is-wait { opacity: 0; }
+@keyframes hmChatBackIn { from { opacity: 0; transform: scale(0.96); } }
+@keyframes hmChatUp { to { opacity: 0; transform: translateY(-40px); } }
+@keyframes hmChatDown { from { opacity: 0; transform: translateY(-40px); } }
+@keyframes hmChatOff { to { opacity: 0; } }
+@keyframes hmChatOn { from { opacity: 0; } }
+
+/* What the member wrote: a chip-tinted bubble on the right, no shadow (4.2). What the AI wrote: plain text on the page. */
+.hm-me { align-self: flex-end; max-width: 78%; padding: calc(11 * var(--hm-s)) calc(18 * var(--hm-s)); border-radius: 16px; background: var(--hm-chip); color: var(--hm-ink); font-size: calc(15.5 * var(--hm-t)); line-height: 1.55;
+  overflow-wrap: anywhere; white-space: pre-wrap; }
+.hm-ai { margin: 0; color: var(--hm-ink); font-size: calc(16 * var(--hm-t)); line-height: 1.65; overflow-wrap: anywhere; }
+.hm-ai p { margin: 0 0 0.8em; }
+.hm-ai ul, .hm-ai ol { margin: 0 0 0.8em; padding-inline-start: 1.35em; }
+.hm-ai li { margin: 0.3em 0; padding-inline-start: 0.2em; }
+.hm-ai li::marker { color: var(--hm-ink-3); }
+.hm-ai strong { font-weight: 660; }
+.hm-ai > :last-child, .hm-ai li > :last-child { margin-bottom: 0; }
+/* The one status row (home_chat_revamp 4.2): what is being done, in words that breathe (opacity only, 10.6), over a thin wait
+   bar that fills with the clock (web/wait-bar.js, placed in the .hm-wbar slot by home.js). Never a bare spinner. The same slot
+   holds a step card's Started bar. */
+.hm-live { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; color: var(--hm-ink-2); font-size: calc(15 * var(--hm-t)); font-weight: 520; }
+.hm-live-t { animation: hmBreathe 2.2s ease-in-out infinite; }
+/* The pinned block (the member's sent message, the working row after a card answer): the fade's height less one column gap,
+   plus 10px, above it, so the row before it ends above the thread's top edge while the block sits fully under the fade
+   (web/home.js pinGap and pin, hm-pintop). */
+/* --hm-pin: how far under the thread's top the pinned block sits: just under the fade, and never closer than 80px, so on a
+   small window (no fade) it still has room above it (Christian's example, 2026-12-11). */
+.hm-col { --hm-pin: max(calc(98px - 56px * var(--hm-step)), 80px); }
+.hm-col > .hm-pintop { margin-top: calc(var(--hm-pin) - (26px - 12px * var(--hm-step)) + 8px); }
+@keyframes hmBreathe { 50% { opacity: 0.55; } }
+/* Round 5 C4: a small ring that spins (transform only) before the words, and made-up words that fade one into the next (opacity only). */
+.hm-live-h { display: inline-flex; align-items: center; gap: 9px; }
+.hm-spin { flex: none; width: 14px; height: 14px; border-radius: 50%; box-sizing: border-box; border: 2px solid rgba(0, 0, 0, 0.12); border-top-color: var(--hm-accent-deep); animation: hmSpin 0.9s linear infinite; }
+@keyframes hmSpin { to { transform: rotate(360deg); } }
+.hm-live-fun { display: inline-block; min-width: 9ch; opacity: 1; transition: opacity 220ms var(--hm-out); }
+.hm-live-fun.is-out { opacity: 0; }
+.hm-wbar { display: block; width: 180px; max-width: 100%; }
+.hm-wbar:empty { display: none; }
+.hm-wbar .wait-bar { height: 4px; background: rgba(0, 0, 0, 0.08); box-shadow: none; }
+/* The fill runs the lacquer too (10.3), so a filled bar is never a flat pale bar on the frost. */
+.hm-wbar .wait-bar-fill { background: var(--hm-accent-fill); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45); }
+.hm-started { display: flex; flex-direction: column; gap: 8px; }
+.hm-started .hm-wbar { width: min(100%, 320px); }
+/* Over each bar: what it is doing (when the slot names it) and how far along it is (round 5, A17). */
+.hm-wbar-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 12.5px; line-height: 1.3; color: var(--hm-ink-2); font-weight: 600; }
+.hm-wbar-n { margin-inline-start: auto; color: var(--hm-ink-3); font-variant-numeric: tabular-nums; }
+/* The ring on a button at work (aria-busy): a button state with its words, not a status row. */
+@keyframes hmSpin { to { transform: rotate(360deg); } }
+.hm-stopped { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; color: var(--hm-ink-3); font-size: 14px; }
+.hm-stopped::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: currentColor; opacity: 0.7; }
+/* The error card (home_chat_revamp 4.6): an ink "!" on a faint grey panel, the first sentence bold, the rest grey. Never red
+   (red is for the delete button alone) and never the accent. */
+.hm-err { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 10px 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.045); color: var(--hm-ink); font-size: 14px; line-height: 1.5; }
+.hm-err::before { content: "!"; flex: none; display: grid; place-items: center; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; background: rgba(0, 0, 0, 0.09); color: var(--hm-ink); font-size: 12px; font-weight: 700; line-height: 1; }
+.hm-err-t { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.hm-err-t strong { font-weight: 650; }
+.hm-err-2 { color: var(--hm-ink-3); }
+.hm-line { align-self: flex-start; max-width: 94%; }
+.hm-note { margin: 0; color: var(--hm-ink-3); font-size: calc(14 * var(--hm-t)); }
+
+/* ---- Cards ---- */
+.hm-card { display: flex; flex-direction: column; gap: 14px; max-width: 100%; min-width: 0; }
+.hm-card.hm-done { gap: 22px; }
+.hm-maker { padding: calc(20 * var(--hm-s)) calc(22 * var(--hm-s)) calc(18 * var(--hm-s)); border-radius: var(--hm-r-card); background: linear-gradient(var(--hm-tint), var(--hm-tint)), var(--hm-glass); -webkit-backdrop-filter: var(--hm-glass-blur); backdrop-filter: var(--hm-glass-blur); box-shadow: var(--hm-card-edge); }
+.hm-maker.is-made { padding: 0; border-radius: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; gap: 14px; }
+.hm-confirm:not(.is-made) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--hm-red) 28%, transparent), 0 1px 2px rgba(20, 20, 30, 0.06), 0 16px 36px -22px rgba(20, 20, 30, 0.35); }
+.hm-why { margin: 0; font-size: calc(16.5 * var(--hm-t)); font-weight: 640; line-height: 1.45; letter-spacing: -0.005em; overflow-wrap: anywhere; }
+.hm-maker.is-made > .hm-why { font-size: calc(14.5 * var(--hm-t)); font-weight: 520; color: var(--hm-ink-2); }
+.hm-chips, .hm-act, .hm-type { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hm-foot { justify-content: flex-end; gap: 14px; margin-top: 2px; padding-top: 16px; border-top: 1px solid var(--hm-line); }
+.hm-foot > .hm-note { margin-inline-end: auto; }
+.hm-cost { font-size: 17px; font-weight: 700; color: var(--hm-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Buttons: the app's black pill for the main action, white pills for the rest. */
+.hm-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: calc(38px - 4px * var(--hm-step)); padding: 0 calc(16 * var(--hm-s)); border: 0; border-radius: 999px; background: #FFFFFF; color: var(--hm-ink);
+  box-shadow: var(--hm-btn-edge); font-size: calc(14 * var(--hm-t)); font-weight: 560; text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform 140ms var(--hm-out), box-shadow 150ms ease, opacity 150ms ease; }
+.hm-btn:hover:not(:disabled) { box-shadow: var(--hm-btn-edge-h); }
+.hm-btn.primary, .hm-btn.danger { height: calc(42px - 4px * var(--hm-step)); padding: 0 calc(22 * var(--hm-s)); overflow: hidden; color: #F5F5F7; font-size: 12px; font-weight: 640; letter-spacing: 0.12em; text-transform: uppercase; font-variation-settings: "wdth" 112; }
+.hm-btn.primary { background: var(--hm-black); box-shadow: var(--hm-black-edge); }
+/* A danger action (a delete) is a white pill with red words, the same as liquid.css's .pill-btn.danger: no button carries a
+   colour (round 7, W3; Christian, 12-10: "no accent, just the black"); the red stays in the words, where it warns. */
+.hm-btn.danger { background: #FFFFFF; color: var(--hm-red); box-shadow: var(--hm-btn-edge); }
+.hm-btn.primary:hover:not(:disabled) { box-shadow: var(--hm-black-edge); }
+.hm-btn.danger:hover:not(:disabled) { box-shadow: var(--hm-btn-edge-h); }
+.hm-btn.primary::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.28) 48%, transparent 66%); transform: translateX(-120%); pointer-events: none; }
+[dir="rtl"] .hm-btn.primary::after { transform: translateX(120%); }
+@media (hover: hover) and (pointer: fine) {
+  .hm-btn.primary:hover:not(:disabled)::after { transform: translateX(120%); transition: transform 650ms var(--hm-out); }
+  [dir="rtl"] .hm-btn.primary:hover:not(:disabled)::after { transform: translateX(-120%); }
+}
+.hm-btn[aria-busy="true"]::before { content: ""; flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); border-top-color: #FFFFFF; box-sizing: border-box; animation: hmSpin 800ms linear infinite; }
+.hm-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.hm-btn.primary:disabled:not([aria-busy]) { opacity: 1; background: #CBCBCE; color: #FFFFFF; box-shadow: none; }
+.hm-btn[aria-busy="true"]:disabled { opacity: 0.85; cursor: progress; }
+.hm-btn:active:not(:disabled), .hm-pill:active, .hm-chip:active:not(:disabled), .hm-opt:active { transform: scale(0.97); }
+.hm-hint { color: var(--hm-ink-3); font-size: 13px; }
+.hm-done-line { display: inline-flex; align-items: center; gap: 7px; color: var(--hm-ink-2); font-size: 14px; font-weight: 600; }
+.hm-done-line svg, .hm-mopt svg { color: var(--hm-accent); stroke: url(#hm-accent-g); }
+.hm-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+
+/* A question's answers: white pills; a box to type in when the AI allows it. */
+.hm-pill { padding: calc(9 * var(--hm-s)) calc(17 * var(--hm-s)); border: 0; border-radius: 999px; background: #FFFFFF; color: var(--hm-ink); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(20, 20, 30, 0.05);
+  font-size: calc(14.5 * var(--hm-t)); font-weight: 540; line-height: 1.35; text-align: start; cursor: pointer; transition: transform 140ms var(--hm-out), box-shadow 150ms ease; }
+.hm-pill:hover { box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.3), 0 8px 18px -12px rgba(20, 20, 30, 0.35); }
+.hm-type { flex-wrap: nowrap; }
+.hm-field { flex: 1 1 200px; min-width: 0; height: calc(42px - 4px * var(--hm-step)); padding: 0 16px; border: 0; border-radius: var(--hm-r-pill); background: #FFFFFF; box-shadow: var(--hm-field-edge); color: var(--hm-ink); font-size: calc(15 * var(--hm-t)); }
+.hm-field:focus { box-shadow: var(--hm-field-focus); }
+.hm-field::placeholder, .hm-input::placeholder { color: #7A7D82; }
+/* The bar's glass ring (.hm-bar:focus-within) is the composer's focus; its textarea never draws an outline, whatever the base sheets say (round 5, A1). */
+.hm-input:focus-visible { outline: none; }
+.hm-type .hm-btn { height: 42px; }
+
+/* The question card (4.3): an eyebrow, the question as the biggest words on the card, full-width rows (white fill,
+   hairline, lift on hover, press 0.97), the row Rendr picked ringed in the accent with a small tag, a typed row that looks
+   like an input with a pencil, then Continue and You decide for me. Several questions stack with one Continue. Answered,
+   it folds to one line a question with Change anything. */
+.hm-q { gap: calc(12px - 4px * var(--hm-step)); }
+.hm-eyebrow { margin: 0; color: var(--hm-ink-3); font-size: 12px; font-weight: 640; letter-spacing: 0.08em; text-transform: uppercase; }
+.hm-qt { margin: 0; color: var(--hm-ink); font-size: calc(21px - 2px * var(--hm-step)); font-weight: 660; line-height: 1.3; letter-spacing: -0.012em; overflow-wrap: anywhere; }
+.hm-qs { display: flex; flex-direction: column; gap: 12px; }
+.hm-qs + .hm-qs { margin-top: 10px; }
+.hm-rows { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+/* Round 5 C1: one question at a time. The count sits at the right of the eyebrow; the questions answered so far are compact
+   rows above the open one (a click goes back); the open question slides in with the column's own entrance; the finished set
+   reads under its brief heading. */
+.hm-eyebrow .hm-qn { float: right; margin-inline-start: 12px; color: var(--hm-ink-3); font-weight: 600; letter-spacing: 0.02em; }
+/* The answered rows keep the thread's fade height under them (the fade's calc minus the card's gap, so the two add up to the
+   fade): with the open question pinned at the fade's solid line (home.js pinGap, brief M2), the rows end at or above the
+   thread's top edge, out of view, and the member scrolls up to read them. */
+.hm-prevs { display: flex; flex-direction: column; gap: 4px; width: 100%; margin-bottom: calc(84px - 52px * var(--hm-step)); }
+.hm-prev { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; margin: 0; padding: 6px 12px; box-sizing: border-box; border: 0; border-radius: 10px; background: transparent; color: var(--hm-ink-2); font: inherit; font-size: calc(13.5 * var(--hm-t)); text-align: start; cursor: pointer; transition: background-color var(--hm-hover) ease; }
+.hm-prev:hover { background: rgba(0, 0, 0, 0.045); color: var(--hm-ink); }
+.hm-prev:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 1px; }
+.hm-prev-q { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-prev-a { flex: none; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hm-ink); font-weight: 620; }
+.hm-prev svg { flex: none; opacity: 0.55; }
+.hm-qs[data-at] { animation: hmEnter var(--hm-enter) var(--hm-out) both; }
+.hm-brief { margin-bottom: 2px; }
+.hm-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: calc(50 * var(--hm-s)); margin: 0; padding: calc(12 * var(--hm-s)) calc(16 * var(--hm-s)); box-sizing: border-box; border: 0; border-radius: 14px; background: #FFFFFF; color: var(--hm-ink);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.09), 0 1px 2px rgba(20, 20, 30, 0.05); font-size: calc(15.5 * var(--hm-t)); font-weight: 560; line-height: 1.4; text-align: start; cursor: pointer; transition: transform var(--hm-hover) var(--hm-out), box-shadow var(--hm-hover) ease; }
+.hm-row:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), 0 10px 24px -14px rgba(20, 20, 30, 0.35); }
+.hm-row:active { transform: scale(0.97); }
+.hm-row .hm-row-t { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.hm-row .hm-check { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.22); color: transparent; transition: background-color var(--hm-hover) ease, box-shadow var(--hm-hover) ease; }
+.hm-row.on, .hm-row.on:hover { box-shadow: 0 0 0 2px var(--hm-accent), 0 10px 24px -14px rgba(20, 20, 30, 0.35); }
+.hm-row.on .hm-check { background: var(--hm-accent-fill); color: var(--hm-accent-ink); box-shadow: var(--hm-accent-edge); }
+/* The style question (round 7, W4; Christian, 12-10 5:05 pm): the Plan tab's poster grid inside the card. Since round 8 (W12,
+   brief L6) the columns read the card's own width, not the window's: 3 across (1440 by 900 included), 2 when the card is under
+   about 560 px wide (a narrow split pane), 1 on a phone (the 860 block below). theme.css draws the posters themselves
+   (web/style-cards.js); these rules only set the columns inside the card's width and seat the Rendr's pick tag under the line. */
+.hm-q { container-type: inline-size; }
+.hm-q .hm-styles, .hm-q .hm-styles.posters { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
+@container (max-width: 560px) { .hm-q .hm-styles, .hm-q .hm-styles.posters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.hm-q .hm-styles .style-card .hm-tag { justify-self: start; margin-top: 2px; }
+.hm-q .hm-styles .style-card.poster .poster-tx .hm-tag { display: inline-flex; align-self: start; width: max-content; overflow: visible; -webkit-line-clamp: unset; font-size: 11px; line-height: 1.4; color: var(--hm-accent-ink); }
+.hm-q .hm-styles .style-card.poster.has-clip .poster-tx .hm-tag { background: #FFFFFF; color: #111113; box-shadow: none; }
+.hm-tag { flex: none; padding: 3px 9px; border-radius: 999px; background: var(--hm-accent-fill); box-shadow: var(--hm-accent-edge); color: var(--hm-accent-ink); font-size: 11px; font-weight: 680; letter-spacing: 0.04em; white-space: nowrap; }
+.hm-row-type { cursor: text; color: var(--hm-ink-3); }
+.hm-row-type:hover { transform: none; }
+.hm-row-type:active { transform: none; }
+/* The pencil sits out of the flow and the field clears it with its own padding (15px icon + 12px gap), so the first letter
+   is never under the icon and never clipped at the field's edge (round 5, A3). */
+.hm-row-type > svg { position: absolute; inset-inline-start: calc(16 * var(--hm-s)); top: 50%; translate: 0 -50%; pointer-events: none; }
+.hm-row-type .hm-field { flex: 1 1 auto; width: 100%; height: auto; padding: 0; padding-inline-start: calc(15px + 12px); background: transparent; box-shadow: none; font-size: calc(15.5 * var(--hm-t)); font-weight: 520; }
+.hm-row-type .hm-field:focus { box-shadow: none; outline: none; }
+.hm-row-type:focus-within { box-shadow: var(--hm-field-focus); } /* a lift, not a ring (round 7, W10) */
+.hm-sum { display: flex; flex-direction: column; gap: 6px; }
+.hm-sum-l { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 0; font-size: 15px; line-height: 1.45; }
+.hm-sum-q { color: var(--hm-ink-2); }
+.hm-sum .hm-me { align-self: auto; max-width: 100%; padding: 3px 10px; font-size: 14.5px; font-weight: 600; }
+.hm-change { height: 34px; padding: 0 14px; font-size: 13.5px; }
+
+/* Options to pick from (hooks, styles): crisp cards; the picked ones get an accent ring and a lacquered accent check. */
+.hm-opts { display: grid; gap: 10px; }
+.hm-opts.is-short { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.hm-opt { display: grid; grid-template-columns: minmax(0, 1fr) 22px; column-gap: 16px; row-gap: 4px; align-items: start; padding: calc(16 * var(--hm-s)) calc(18 * var(--hm-s)); border: 0; border-radius: 16px; background: var(--hm-paper); color: var(--hm-ink);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.07), 0 1px 2px rgba(20, 20, 30, 0.05); font-size: calc(15 * var(--hm-t)); line-height: 1.5; text-align: start; cursor: pointer; transition: transform 160ms var(--hm-out), box-shadow 160ms ease; }
+.hm-opt:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16), 0 10px 24px -14px rgba(20, 20, 30, 0.35); }
+.hm-opt .hm-check { grid-column: 2; grid-row: 1 / span 2; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.28); color: transparent; transition: background-color 150ms ease, box-shadow 150ms ease; }
+.hm-opt.many .hm-check { border-radius: 7px; }
+/* An option with a title alone has one row: the check spans no empty second row, so the title sits in the middle (round 5, A16). */
+.hm-opt:not(:has(.hm-opt-b)) { align-items: center; }
+.hm-opt:not(:has(.hm-opt-b)) .hm-check { grid-row: 1; }
+.hm-opt .hm-opt-t { grid-column: 1; grid-row: 1; font-weight: 650; overflow-wrap: anywhere; }
+.hm-opt .hm-opt-b { grid-column: 1; grid-row: 2; color: var(--hm-ink-2); overflow-wrap: anywhere; }
+.hm-opt .hm-opt-t.tiny { font-size: 12px; font-weight: 700; color: var(--hm-ink-3); letter-spacing: 0.05em; font-variant-numeric: tabular-nums; }
+.hm-opt:has(.tiny) .hm-opt-b { color: var(--hm-ink); font-size: 15.5px; font-weight: 520; }
+.hm-opt.on, .hm-opt.on:hover { box-shadow: 0 0 0 2px var(--hm-accent), 0 10px 24px -14px rgba(20, 20, 30, 0.35); }
+.hm-opt.on .hm-check { background: var(--hm-accent-fill); color: var(--hm-accent-ink); box-shadow: var(--hm-accent-edge); }
+
+/* The maker card: what it will make, the composer's chips, then the price and MAKE IT. */
+.hm-items { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.hm-items li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: 12px; padding: 9px 0; border-top: 1px solid var(--hm-line); }
+.hm-items li:first-child { border-top: 0; padding-top: 0; }
+.hm-item-n { min-width: 28px; padding: 2px 8px; border-radius: 7px; background: var(--hm-chip); font-size: 12.5px; font-weight: 680; text-align: center; font-variant-numeric: tabular-nums; }
+.hm-items summary { width: max-content; max-width: 100%; color: var(--hm-ink-2); font-size: 14px; cursor: pointer; list-style: none; }
+.hm-items summary::-webkit-details-marker { display: none; }
+.hm-items summary::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-inline-start: 8px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: translateY(-3px) rotate(45deg); transition: transform 180ms var(--hm-out); }
+.hm-items details[open] summary::after { transform: translateY(0) rotate(-135deg); }
+.hm-items summary:hover { color: var(--hm-ink); }
+.hm-items details p { margin: 8px 0 2px; padding: 10px 14px; border-radius: 12px; background: #F1F1F2; color: var(--hm-ink-2); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.hm-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* A dropdown chip and its list, in the look of the composer's menus (the label grey, the value dark, a chevron). */
+.hm-menu { position: relative; min-width: 0; }
+.hm-mbtn { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; height: 36px; padding: 0 11px 0 14px; border: 0; border-radius: 999px; background: var(--hm-chip); color: var(--hm-ink); font-size: 13.5px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color 150ms ease; }
+.hm-mbtn:hover, .hm-mbtn[aria-expanded="true"] { background: var(--hm-chip-h); }
+.hm-ml { color: var(--hm-ink-3); font-weight: 450; }
+.hm-mv { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.hm-mbtn .hm-chev { color: var(--hm-ink-3); transition: transform 200ms var(--hm-out); }
+.hm-mbtn[aria-expanded="true"] .hm-chev { transform: rotate(180deg); }
+.hm-mlist { position: absolute; z-index: 30; top: calc(100% + 6px); inset-inline-start: 0; min-width: 220px; max-width: min(340px, 86vw); max-height: 300px; overflow-y: auto; padding: 6px; border-radius: 14px; background: #FFFFFF; box-shadow: var(--hm-pop); box-sizing: border-box; transform-origin: top left; }
+.hm-mlist.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom left; }
+.hm-mlist:not([hidden]) { animation: hmMenu 170ms var(--hm-out) both; }
+@keyframes hmMenu { from { opacity: 0; transform: scale(0.97) translateY(4px); } to { opacity: 1; transform: none; } }
+.hm-mopt { display: flex; align-items: center; justify-content: space-between; gap: 18px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px; background: none; color: var(--hm-ink-2); font-size: 14px; text-align: start; cursor: pointer; }
+.hm-mopt > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-mopt > .hm-ol { display: flex; align-items: center; gap: 9px; overflow: visible; }
+.hm-on { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* A character's small round picture (a hairline circle in the greys; the first letter shows when it has no picture). */
+.hm-av { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; overflow: hidden; background: #F0F0F1; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); color: var(--hm-ink-3); font-size: 11px; font-weight: 640; line-height: 1; }
+.hm-av::before { content: attr(data-i); }
+.hm-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.hm-mopt:hover, .hm-mopt:focus-visible { background: #F0F0F1; color: var(--hm-ink); outline: none; }
+.hm-mopt.on { color: var(--hm-ink); font-weight: 620; }
+
+/* The Quality chip's rows (home_chat_revamp 4.4): a plain line about the model, Rendr's pick tagged, then its real name small
+   with the price of this Make at it. More opens the rest of the list. */
+.hm-qlist { min-width: 300px; max-width: min(420px, 90vw); }
+.hm-qopt { align-items: flex-start; padding: 10px 10px; }
+.hm-qopt > .hm-qo { display: flex; flex-direction: column; gap: 3px; min-width: 0; white-space: normal; }
+.hm-qo-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hm-qo-b { color: var(--hm-ink); font-size: 14px; line-height: 1.4; }
+.hm-qopt.on .hm-qo-b { font-weight: 620; }
+.hm-qo-f { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; color: var(--hm-ink-3); font-size: 12.5px; }
+.hm-qo-p { font-weight: 650; color: var(--hm-ink-2); font-variant-numeric: tabular-nums; }
+.hm-qopt > svg { flex: none; margin-top: 3px; }
+.hm-more { justify-content: center; margin-top: 4px; border-top: 1px solid var(--hm-line); border-radius: 0 0 9px 9px; color: var(--hm-ink-2); font-weight: 600; }
+
+/* How many (4.4): a stepper in the chip's look, with a number the member can type. */
+/* The How many stepper is .hm-count: it was .hm-step, the status line's class too, so every status line got this fixed 36px
+   pill and its words sat at the top of it, or ran out of it when they wrapped (round 5, A8 and A16). */
+.hm-count { display: inline-flex; align-items: center; gap: 4px; height: 36px; padding: 0 6px 0 14px; border-radius: 999px; background: var(--hm-chip); color: var(--hm-ink); font-size: 13.5px; font-weight: 600; }
+.hm-count .hm-ml { margin-inline-end: 4px; }
+.hm-stp { display: grid; place-items: center; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--hm-ink-2); cursor: pointer; transition: background-color 150ms ease; }
+.hm-stp:hover:not(:disabled) { background: var(--hm-chip-h); color: var(--hm-ink); }
+.hm-stp:disabled { opacity: 0.35; cursor: default; }
+.hm-num { width: 46px; height: 26px; padding: 0 4px; border: 0; border-radius: 7px; background: #FFFFFF; color: var(--hm-ink); font: inherit; font-weight: 650; text-align: center; font-variant-numeric: tabular-nums; -moz-appearance: textfield; appearance: textfield; }
+.hm-num::-webkit-outer-spin-button, .hm-num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.hm-num:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 1px; }
+.hm-cap-note, .hm-limit, .hm-rd { margin-top: -4px; }
+
+/* What was made (round 8, B1, brief M5): every piece of one step in a row grid by shape, tall pieces 4 to a row, square 3,
+   wide 2, a lone wide piece on its own row, songs and voiceovers 2 to a row (home.js gridClass); the label sits on the tile
+   (.hm-cap). A phone takes 2, 2 and 1 (the media rule at the end of this block). */
+.hm-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hm-tiles.is-tall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.hm-tiles.is-wide, .hm-tiles.is-audio { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hm-tiles.is-wide.is-one { grid-template-columns: minmax(0, 1fr); }
+.hm-tiles > .hm-tile { width: auto; max-width: none; }
+@media (max-width: 640px) {
+  .hm-tiles, .hm-tiles.is-tall { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm-tiles.is-wide, .hm-tiles.is-audio { grid-template-columns: minmax(0, 1fr); }
+}
+.hm-tile { --th: calc(360px - 240px * var(--hm-step)); position: relative; margin: 0; width: clamp(calc(180px - 30px * var(--hm-step)), calc(var(--th) * var(--arw, 1) / var(--arh, 1)), 340px); max-width: 100%; aspect-ratio: var(--ar, 1 / 1); border-radius: 14px; overflow: hidden; isolation: isolate;
+  background: #262B2F; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 14px 30px -18px rgba(20, 20, 30, 0.55); }
+.hm-open, .hm-wait { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.hm-open { padding: 0; border: 0; background: none; cursor: zoom-in; }
+/* A finished piece fades in over the grey the loader left, so the tile cross-fades instead of popping. */
+.hm-open img, .hm-open video { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms var(--hm-out); animation: hmFadeIn 320ms ease both; }
+@keyframes hmFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@media (hover: hover) { .hm-tile:hover .hm-open img, .hm-tile:hover .hm-open video { transform: scale(1.025); } }
+.hm-open:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px var(--hm-accent); border-radius: 14px; }
+.hm-play { position: absolute; top: 10px; inset-inline-end: 10px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(10, 10, 11, 0.5); color: #FFFFFF; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); transition: opacity 160ms ease; }
+.hm-tile:hover .hm-play { opacity: 0; }
+/* A tile still being made is the Create tab's pending tile (home_chat_revamp 4.4): the Dot wave (web/liquid.js dotWave draws
+   into the .ld-gl canvas it puts first in .hm-tile.pending) on the sunken grey, ink words over it with the elapsed time, a thin
+   bar the tab's clock moves (home.js clockTick), and past the kind's typical time one more line. A tile that did not finish is
+   ink on the same faint grey (4.6), its Try again chip always showing. */
+.hm-tile.pending, .hm-tile.failed, .hm-tile.stale { background: var(--sunken, #C9C9CB); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+.hm-tile.pending > .ld-gl { position: absolute; inset: 0; z-index: 0; display: block; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+.hm-wait { z-index: 1; display: grid; place-content: center; justify-items: center; gap: 10px; color: var(--hm-ink); font-size: 13px; font-weight: 600; text-align: center; }
+.hm-wait > * { position: relative; }
+.hm-wait-w { display: inline-flex; align-items: baseline; gap: 7px; }
+.hm-elapsed { color: var(--hm-ink-2); font-weight: 520; font-variant-numeric: tabular-nums; }
+.hm-longer { color: var(--hm-ink-3); font-size: 12px; font-weight: 520; }
+.hm-longer[hidden] { display: none; }
+.hm-prog { display: block; width: 72px; height: 2px; border-radius: 2px; background: rgba(0, 0, 0, 0.12); overflow: hidden; }
+.hm-prog i { display: block; width: 100%; height: 100%; background: var(--hm-accent-fill); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45); transform: scaleX(0.02); transform-origin: 0 50%; transition: transform 900ms linear; }
+[dir="rtl"] .hm-prog i { transform-origin: 100% 50%; }
+.hm-tile.failed .hm-wait, .hm-tile.stale .hm-wait { color: var(--hm-ink-2); }
+.hm-tile.failed .hm-tile-act, .hm-tile.stale .hm-tile-act { opacity: 1; transform: none; background: none; }
+.hm-tile.failed .hm-tile-act > *, .hm-tile.stale .hm-tile-act > * { pointer-events: auto; }
+/* The small line under Did not finish (the job's own reason) and under Still working after (the step): one line, quiet. */
+.hm-tile-why { max-width: 100%; padding: 0 10px; color: var(--hm-ink-3); font-size: 12px; font-weight: 520; line-height: 1.3; overflow-wrap: anywhere; }
+.hm-cap { position: absolute; z-index: 2; inset-inline-start: 10px; top: 10px; padding: 3px 9px; border-radius: var(--hm-r-pill); background: var(--hm-badge); color: var(--hm-ink); box-shadow: var(--hm-badge-edge); font-size: 11.5px; font-weight: 650; line-height: 1.4;
+  -webkit-backdrop-filter: blur(10px) saturate(1.6); backdrop-filter: blur(10px) saturate(1.6); pointer-events: none; }
+.hm-cap:empty { display: none; }
+/* A tile's actions sit on the picture, over a soft shade, when the pointer or the keyboard is on it (always on a phone). */
+.hm-tile-act { position: absolute; z-index: 2; inset-inline: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 34px 10px 10px; background: linear-gradient(to top, rgba(0, 0, 0, 0.58), transparent);
+  opacity: 0; transform: translateY(6px); transition: opacity 180ms ease, transform 220ms var(--hm-out); pointer-events: none; }
+.hm-tile:hover .hm-tile-act, .hm-tile:focus-within .hm-tile-act { opacity: 1; transform: none; }
+.hm-tile:hover .hm-tile-act > *, .hm-tile:focus-within .hm-tile-act > * { pointer-events: auto; }
+@media (hover: none) { .hm-tile-act { opacity: 1; transform: none; } .hm-tile-act > * { pointer-events: auto; } }
+.hm-tile.pending .hm-tile-act { display: none; }
+.hm-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.92); color: var(--hm-ink); font-size: 12.5px; font-weight: 620; text-decoration: none; cursor: pointer;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: background-color 150ms ease, transform 140ms var(--hm-out); }
+.hm-chip:hover:not(:disabled) { background: #FFFFFF; }
+.hm-chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.hm-dl { width: 30px; padding: 0; justify-content: center; margin-inline-start: auto; }
+/* A song or a voiceover: a paper strip with its player, the actions under it. */
+.hm-tile.is-audio { width: min(100%, 440px); aspect-ratio: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; overflow: visible; background: var(--hm-glass); -webkit-backdrop-filter: var(--hm-glass-blur); backdrop-filter: var(--hm-glass-blur); box-shadow: var(--hm-lift); box-sizing: border-box; }
+.hm-tile.is-audio .hm-wait, .hm-tile.is-audio .hm-open { position: static; height: auto; background: none; color: var(--hm-ink-2); }
+.hm-tile.is-audio .hm-cap { position: static; align-self: flex-start; order: -1; }
+.hm-tile.is-audio .hm-tile-act { position: static; padding: 0; background: none; opacity: 1; transform: none; }
+.hm-tile.is-audio .hm-tile-act > * { pointer-events: auto; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.hm-tile.is-audio .hm-audio { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; }
+.hm-aplay { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--hm-black); box-shadow: var(--hm-black-edge); color: #FFFFFF; cursor: pointer; }
+.hm-aplay svg { display: block; }
+.hm-aplay .hm-apa, .hm-audio.playing .hm-aplay .hm-ap { display: none; }
+.hm-audio.playing .hm-aplay .hm-apa { display: block; }
+.hm-atrack { position: relative; flex: 1 1 auto; min-width: 0; height: 6px; border-radius: 3px; background: rgba(0, 0, 0, 0.1); overflow: hidden; cursor: pointer; }
+.hm-afill { position: absolute; inset: 0; display: block; border-radius: inherit; background: var(--hm-accent-fill); transform: scaleX(0); transform-origin: 0 50%; }
+[dir="rtl"] .hm-afill { transform-origin: 100% 50%; }
+.hm-atime { flex: none; min-width: 34px; font-size: 12.5px; font-weight: 600; color: var(--hm-ink-2); font-variant-numeric: tabular-nums; text-align: end; }
+.hm-audio audio { display: none; }
+.hm-chip.hm-use.on { background: var(--hm-black); color: #F5F5F7; box-shadow: var(--hm-black-edge); } /* the picked take: a pressed black pill, never the accent (round 5, D2) */
+.hm-chip.hm-use.on:disabled { opacity: 1; cursor: default; }
+
+/* ---- The chat bar: white glass, raised off the page, round black send button that turns into Stop (black since round 5, D2) ---- */
+.hm-bar { width: min(100%, var(--hm-w)); margin: 0 auto calc(8px - 4px * var(--hm-step)); box-sizing: border-box; padding: calc(14 * var(--hm-s)) calc(12 * var(--hm-s)) calc(12 * var(--hm-s)) calc(20 * var(--hm-s)); border-radius: var(--hm-r-bar); background: linear-gradient(var(--hm-tint), var(--hm-tint)), var(--hm-bar); -webkit-backdrop-filter: var(--hm-glass-blur); backdrop-filter: var(--hm-glass-blur);
+  box-shadow: var(--hm-bar-edge); transition: box-shadow var(--hm-hover) ease; }
+/* Focus: a thin accent edge light on the ring (the essence), and a soft tinted shadow under it (the token, shared with the composer). */
+.hm-bar:focus-within { box-shadow: var(--hm-bar-focus); }
+.hm-input { display: block; width: 100%; min-height: 28px; max-height: 220px; padding: 4px 4px 12px 0; border: 0; background: transparent; resize: none; outline: none; color: var(--hm-ink); font-size: calc(16 * var(--hm-t)); line-height: 1.55; box-sizing: border-box; }
+/* While a question card is open (4.1): the bar grows for a typed answer and pulses once, a small scale up and back. */
+.hm.has-q .hm-input { min-height: 3em; }
+.hm-bar.is-pulse { animation: hmPulse 420ms var(--hm-out); }
+@keyframes hmPulse { 0% { transform: scale(1); } 45% { transform: scale(1.02); } 100% { transform: scale(1); } }
+.hm-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-inline-start: -8px; }
+/* Round 5 C5: the paperclip, the chips the bar's files sit in until the message goes, and the ring while a file is dragged over. */
+.hm-attach { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; color: var(--hm-ink-2); cursor: pointer; transition: background-color var(--hm-hover) ease, color var(--hm-hover) ease; }
+.hm-attach:hover { background: rgba(0, 0, 0, 0.06); color: var(--hm-ink); }
+.hm-attach:focus-within { outline: 2px solid var(--hm-accent); outline-offset: 1px; }
+.hm-bar.over { box-shadow: 0 0 0 2px var(--hm-accent), var(--hm-lift); }
+/* Round 8 (B1, brief M11): the chips sit above the typing line, inside the box, as thumbnails with the name, the state and an x;
+   the box grows upward as they come (the bar sits at the foot of its column). */
+.hm-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; padding: 0; list-style: none; }
+.hm-chip-f { display: inline-flex; align-items: center; gap: 10px; max-width: 100%; min-height: 46px; padding: 5px 6px 5px 5px; border-radius: 12px; background: #FFFFFF; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); color: var(--hm-ink); font-size: 13px; font-weight: 600; box-sizing: border-box; }
+.hm-chip-f.failed { color: var(--hm-ink); background: rgba(0, 0, 0, 0.045); }
+.hm-chip-i { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; overflow: hidden; background: rgba(0, 0, 0, 0.06); color: var(--hm-ink-3); }
+.hm-chip-i img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hm-chip-w { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.hm-chip-n { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-chip-s { color: var(--hm-ink-3); font-size: 11.5px; font-weight: 520; }
+.hm-chip-f.uploading .hm-chip-s { animation: hmBreathe 1.6s ease-in-out infinite; }
+.hm-chip-f .hm-up-x { width: 22px; height: 22px; }
+.hm-me-files { align-self: flex-end; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin: -14px 0 0; color: var(--hm-ink-3); font-size: 12.5px; }
+.hm-me-files span { padding: 2px 9px; border-radius: 999px; background: rgba(0, 0, 0, 0.045); }
+.hm-brand[hidden] { display: none; }
+.hm-brand-btn { height: 34px; padding: 0 10px 0 11px; gap: 7px; background: transparent; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1); color: var(--hm-ink-2); font-size: 13px; }
+.hm-brand-btn svg:first-child { color: var(--hm-ink-3); }
+.hm-brand-btn.set { color: var(--hm-ink); }
+.hm-brand-btn .hm-mv { max-width: 200px; }
+.hm-send { flex: none; display: grid; place-items: center; width: 38px; height: 38px; margin-inline-start: auto; padding: 0; border: 0; border-radius: 50%; background: var(--hm-black); color: #F5F5F7; cursor: pointer; box-shadow: var(--hm-black-edge);
+  transition: transform 140ms var(--hm-out), background-color 150ms ease, opacity 150ms ease, box-shadow 150ms ease; }
+.hm-send.idle { background: #D3D3D6; color: #FFFFFF; box-shadow: none; cursor: default; }
+.hm-send:active:not(.idle) { transform: scale(0.92); }
+.hm-send:disabled { opacity: 0.4; cursor: progress; }
+.hm-send.is-stop { animation: hmStopIn 260ms var(--hm-out); }
+@keyframes hmStopIn { from { transform: scale(0.8); } to { transform: none; } }
+.hm-send:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 2px; }
+.hm.busy .hm-card .hm-btn:not(.primary):not(.danger), .hm.busy .hm-pill, .hm.busy .hm-opt, .hm.busy .hm-mbtn { opacity: 0.6; }
+
+/* ---- The chat is not on for this account ---- */
+.hm-blocked { display: flex; align-items: center; justify-content: center; }
+.hm-blocked-msg { max-width: 460px; margin: 0; padding: 20px 24px; border-radius: 20px; background: var(--hm-glass); -webkit-backdrop-filter: var(--hm-glass-blur); backdrop-filter: var(--hm-glass-blur); box-shadow: var(--hm-lift); font-size: 15.5px; text-align: center; }
+
+/* ---- Upload, rule offers, step lines ---- */
+.hm-intake { display: flex; flex-direction: column; gap: 10px; align-items: stretch; width: 100%; }
+.hm-intake-l { margin: 0; font-size: 14px; font-weight: 620; color: var(--hm-ink-2); }
+.hm-intake-row { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+.hm-intake-row .hm-up-pick { flex: none; }
+.hm-intake-row .hm-row-type { flex: 1 1 220px; width: auto; min-width: 0; }
+.hm-intake-h { margin: 0; font-size: 13px; line-height: 1.5; color: var(--hm-ink-3); }
+.hm-intake.over .hm-up-pick { border-style: solid; border-color: var(--hm-accent); background: #FFFFFF; }
+.hm-up-pick { display: inline-flex; align-items: center; gap: 9px; padding: 14px 22px; border-radius: 16px; border: 1.5px dashed rgba(0, 0, 0, 0.22); background: rgba(255, 255, 255, 0.55); color: var(--hm-ink); font-size: 14.5px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; }
+.hm-up-pick:hover { background: #FFFFFF; border-color: rgba(0, 0, 0, 0.35); }
+.hm-up-pick:focus-within { outline: 2px solid var(--hm-accent); outline-offset: 2px; }
+.hm-ups { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; width: min(100%, 460px); }
+.hm-up-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.6); font-size: 14px; color: var(--hm-ink); }
+.hm-up-row.failed .hm-up-s { color: var(--hm-red); }
+.hm-up-s { color: var(--hm-ink-3); flex: none; }
+/* A file going up (6.3): its bar, how much is up, the percent and Cancel, on one line after the name. */
+.hm-up-row.uploading { align-items: center; }
+.hm-up-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-up-p { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.hm-up-p .hm-up-s, .hm-up-pct { font-size: 13px; font-variant-numeric: tabular-nums; }
+.hm-up-pct { color: var(--hm-ink-2); font-weight: 560; min-width: 3.2ch; text-align: end; }
+.hm-up-bar { width: 88px; }
+.hm-up-bar i { transition: transform 400ms var(--hm-out, ease); }
+.hm-up-bar.is-pulse i { animation: hmUpPulse 1.6s ease-in-out infinite; }
+@keyframes hmUpPulse { 0%, 100% { transform: scaleX(0.12); opacity: 0.45; } 50% { transform: scaleX(1); opacity: 1; } }
+.hm-up-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; margin: -4px -6px -4px 0; border: 0; border-radius: 8px; background: none; color: var(--hm-ink-3); cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+.hm-up-x:hover { background: rgba(0, 0, 0, 0.06); color: var(--hm-ink); }
+.hm-up-x:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 1px; }
+.hm-offer { gap: 12px; padding: 16px 18px; border-radius: 18px; background: rgba(255, 255, 255, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.05); }
+.hm-offer-h { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 620; color: var(--hm-ink-2); }
+.hm-offer-h::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--hm-accent); }
+.hm-rule-s { margin: 0; color: var(--hm-ink); font-size: 15.5px; line-height: 1.5; overflow-wrap: anywhere; }
+/* The rule on the offer card (4.11) sits in a typed row like a question card's, so it reads as words the member may change. */
+.hm-offer .hm-rule-row { align-items: flex-start; }
+.hm-offer .hm-rule-row > svg { top: calc(12 * var(--hm-s) + 4px); translate: none; }
+.hm-rule-f { display: block; width: 100%; min-height: 0; resize: none; color: var(--hm-ink); font: inherit; font-size: 15.5px; font-weight: 520; line-height: 1.45; overflow-wrap: anywhere; }
+.hm-offer .hm-btn.primary { height: 38px; padding: 0 18px; font-size: 11.5px; }
+.hm-consent-l { display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.07); color: var(--hm-ink); font-size: 14.5px; line-height: 1.5; cursor: pointer; }
+.hm-consent-box { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--hm-accent); cursor: pointer; }
+/* The agreement card (8.4): the billing lines as a short list, every detail folded under them, the small print, the links and one button. */
+.hm-agree-l { margin: 0; padding: 0 0 0 18px; display: grid; gap: 5px; color: var(--hm-ink); font-size: 14.5px; line-height: 1.5; }
+.hm-agree-more { color: var(--hm-ink-2); font-size: 14px; }
+.hm-agree-more summary { cursor: pointer; color: var(--hm-ink-3); font-size: 13px; text-decoration: underline; text-underline-offset: 2px; }
+.hm-agree-more p { margin: 8px 0 0; line-height: 1.5; }
+.hm-agree-small { font-size: 12.5px; line-height: 1.45; }
+.hm-agree-links { display: flex; gap: 14px; }
+.hm-agree-owner { color: var(--hm-ink); font-weight: 600; }
+.hm-step { align-self: flex-start; display: flex; align-items: baseline; gap: 10px; max-width: 94%; color: var(--hm-ink-2); font-size: calc(14 * var(--hm-t)); line-height: 1.5; }
+.hm-step::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--hm-accent); transform: translateY(-1px); }
+.hm-step.failed { color: var(--hm-ink); padding: 10px 14px; border-radius: 12px; background: rgba(0, 0, 0, 0.045); }
+.hm-step.failed::before { content: "!"; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(0, 0, 0, 0.09); color: var(--hm-ink); font-size: 12px; font-weight: 700; line-height: 1; transform: none; }
+.hm-stepwrap { display: flex; flex-direction: column; gap: 10px; align-self: stretch; }
+/* The ad a swipe link gave (round 5, A13): a small clip or picture, its name and its first words, under the saved line. */
+.hm-swipe { display: flex; align-items: center; gap: 12px; max-width: 440px; padding: 10px; border-radius: 14px; background: rgba(0, 0, 0, 0.045); }
+.hm-swipe-m { flex: none; width: 72px; height: 72px; border-radius: 10px; object-fit: cover; background: rgba(0, 0, 0, 0.08); }
+.hm-swipe-t { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.hm-swipe-n { margin: 0; font-size: calc(14 * var(--hm-t)); font-weight: 600; color: var(--hm-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hm-swipe-l { margin: 0; font-size: calc(13 * var(--hm-t)); color: var(--hm-ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* ---- The working window (home_chat_revamp 4.5): one card per run the chat carries out (a plan step, an edit). A plain title,
+   the Working badge at the right of the header while it runs (the lacquer, 10.3; its mark breathes on opacity alone), and the
+   run's lines, tiles and wait bar filling in below. Done takes the badge away; failed puts the ink-on-grey words in its
+   place (4.6). Nothing drags and nothing stacks: it is a card in the thread. ---- */
+.hm-win { display: flex; flex-direction: column; gap: 12px; align-self: stretch; box-sizing: border-box; padding: calc(16 * var(--hm-s)) calc(18 * var(--hm-s)) calc(14 * var(--hm-s)); border-radius: 20px; background: linear-gradient(var(--hm-tint), var(--hm-tint)), rgba(255, 255, 255, 0.55); box-shadow: var(--hm-tint-edge), inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.05); }
+.hm-win-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.hm-win-t { margin: 0; font-size: calc(15.5 * var(--hm-t)); font-weight: 640; letter-spacing: -0.005em; color: var(--hm-ink); }
+.hm-win-badge { flex: none; display: inline-flex; align-items: center; gap: 7px; height: 26px; padding: 0 11px 0 9px; border-radius: 999px; background: var(--hm-accent-fill); box-shadow: var(--hm-accent-edge); color: var(--hm-accent-ink); font-size: 11.5px; font-weight: 650; letter-spacing: 0.01em; white-space: nowrap; }
+.hm-win-badge i { width: 7px; height: 7px; border-radius: 50%; background: var(--hm-accent-ink); animation: hmBreathe 1.6s ease-in-out infinite; }
+.hm-win-fail { flex: none; display: inline-flex; align-items: center; height: 26px; padding: 0 11px; border-radius: 999px; background: rgba(0, 0, 0, 0.07); color: var(--hm-ink); font-size: 12px; font-weight: 620; white-space: nowrap; }
+.hm-win-b { display: flex; flex-direction: column; gap: 10px; }
+/* Round 5 C3: a done window's status rows fold into one line that opens on a click. */
+.hm-win-fold { display: flex; flex-direction: column; gap: 10px; }
+.hm-win-fold > summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; width: max-content; color: var(--hm-ink-2); font-size: calc(13.5 * var(--hm-t)); font-weight: 600; }
+.hm-win-fold > summary::-webkit-details-marker { display: none; }
+.hm-win-fold > summary::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--hm-accent-fill); box-shadow: var(--hm-accent-edge); }
+.hm-win-fold > summary::after { content: ""; width: 6px; height: 6px; border-inline-end: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-2px); opacity: 0.6; }
+.hm-win-fold[open] > summary::after { transform: rotate(-135deg) translateY(-1px); }
+.hm-win-fold > summary:hover { color: var(--hm-ink); }
+.hm-win-fold > summary:focus-visible { outline: 2px solid var(--hm-accent); outline-offset: 2px; border-radius: 6px; }
+.hm-win-b:empty { display: none; }
+.hm-win-b > * { animation: hmEnter var(--hm-enter) var(--hm-out) both; }
+.hm-win-b .hm-step, .hm-win-b .hm-stepwrap { max-width: 100%; align-self: stretch; }
+.hm-win-f .hm-wbar { width: 100%; }
+/* The plan inside its window (4.5): the hooks with each one's script, who is in it, the scenes, and the price of what comes next. */
+.hm-plan { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.72); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); }
+.hm-plan-n { margin: 0; font-size: 15px; font-weight: 640; letter-spacing: -0.005em; color: var(--hm-ink); }
+.hm-hooks, .hm-scenes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 10px; }
+.hm-hook { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: start; }
+.hm-hook-k, .hm-scene-k { display: inline-grid; place-items: center; min-width: 34px; height: 22px; padding: 0 7px; border-radius: 999px; background: var(--hm-accent-fill); box-shadow: var(--hm-accent-edge); color: var(--hm-accent-ink); font-size: 11.5px; font-weight: 650; letter-spacing: 0.01em; }
+.hm-hook-s { margin: 0; font-size: 14.5px; line-height: 1.5; color: var(--hm-ink); overflow-wrap: anywhere; white-space: pre-line; }
+.hm-plan-w { margin: 0; font-size: 13.5px; color: var(--hm-ink-3); }
+.hm-scenes { gap: 6px; }
+.hm-scenes li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: baseline; font-size: 13.5px; line-height: 1.45; color: var(--hm-ink-2); }
+.hm-scene-k { background: rgba(0, 0, 0, 0.07); box-shadow: none; color: var(--hm-ink); }
+.hm-scene-t { color: var(--hm-ink-3); font-variant-numeric: tabular-nums; }
+.hm-plan-p { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; padding-top: 10px; border-top: 1px solid var(--hm-line); font-size: 14px; color: var(--hm-ink-2); }
+/* The plan card's blocks (round 8, B3, brief M7): each folded under its title with its first line showing; Open in Plan under them. */
+.hm-pb { border-top: 1px solid var(--hm-line); }
+.hm-pb:first-of-type { border-top: 0; }
+.hm-pb > summary { list-style: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 0; cursor: pointer; color: var(--hm-ink); font-size: 13.5px; font-weight: 640; }
+.hm-pb > summary::-webkit-details-marker { display: none; }
+.hm-pb-first { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--hm-ink-3); font-weight: 480; }
+.hm-pb[open] > .hm-pb-h .hm-pb-first { display: none; }
+.hm-pb > summary .hm-chev { transition: transform var(--hm-hover) ease; opacity: 0.6; }
+.hm-pb[open] > summary .hm-chev { transform: rotate(180deg); }
+.hm-pb-b { padding: 2px 0 10px; }
+.hm-plan-script { margin: 0; font-size: 14.5px; line-height: 1.55; color: var(--hm-ink); white-space: pre-line; overflow-wrap: anywhere; }
+.hm-scene { display: grid; grid-template-columns: 34px 1fr auto; gap: 6px 10px; align-items: baseline; }
+.hm-shots { grid-column: 1 / -1; margin: 2px 0 0; padding: 0 0 0 44px; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.hm-shot { display: grid; grid-template-columns: 34px 1fr auto; gap: 8px; align-items: baseline; font-size: 13px; color: var(--hm-ink-2); }
+.hm-shot .hm-scene-k { font-size: 11px; height: 20px; min-width: 30px; }
+.hm-shot-l { color: var(--hm-ink); font-style: italic; }
+.hm-shot .hm-scene-s { grid-column: 2; }
+.hm-chars { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.hm-char { display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; color: var(--hm-ink-2); }
+.hm-char-n { font-weight: 640; color: var(--hm-ink); }
+.hm-char-v { color: var(--hm-ink-3); }
+.hm-plan-v, .hm-plan-m, .hm-plan-st { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--hm-ink-2); }
+.hm-plan-vn { font-weight: 640; color: var(--hm-ink); }
+.hm-plan-act { justify-content: flex-start; padding-top: 2px; }
+.hm-open-plan { text-decoration: none; }
+/* The voice card (round 8, B3, brief M9): a row a voice, a sample to play in front of it, one pick per speaker. */
+.hm-vfor { display: flex; gap: 6px; margin: 0 0 4px; font-size: 13px; color: var(--hm-ink-3); }
+.hm-vwho { font-weight: 640; color: var(--hm-ink); }
+.hm-vrow { padding: 0; overflow: hidden; }
+.hm-vrow:hover { transform: none; }
+.hm-vrow .hm-vpick { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; min-height: calc(50 * var(--hm-s)); padding: calc(10 * var(--hm-s)) calc(16 * var(--hm-s)); border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.hm-vrow .hm-vplay { flex: none; margin-inline-start: calc(12 * var(--hm-s)); }
+.hm-vrow .hm-vplay .hm-apa, .hm-vrow .hm-vplay.playing .hm-ap { display: none; }
+.hm-vrow .hm-vplay.playing .hm-apa { display: block; }
+.hm-vrow .hm-vplay audio { display: none; }
+.hm-vwhy { margin: 2px 2px 8px; font-size: 12px; color: var(--hm-ink-3); }
+.hm-vmore > summary { cursor: pointer; margin: 6px 2px; font-size: 13px; font-weight: 600; color: var(--hm-ink-2); }
+.hm-vabout { display: block; margin-top: 1px; font-size: 12px; font-weight: 480; color: var(--hm-ink-3); }
+/* Under the plan: the billing terms link first when carried, then Change something, One step at a time (its own price small) and the main button. */
+.hm-terms { align-self: flex-start; font-size: 13px; color: var(--hm-ink-3); text-decoration: underline; text-underline-offset: 2px; }
+
+/* ---- The dock (home_chat_revamp 4.8): Rendr's own tabs under the chat bar, Home only. A floating light-glass strip with a
+   hairline, centred under the bar (the bar's wrapper .hm-dock makes room). Groups sit between hairlines; each item is its
+   tab's icon over its label, and grows a little with its neighbours under a fine pointer on a wide screen. The one working
+   tool carries a lacquered mark (10.3) and a tool whose card waits carries an amber one. When the account sees more tabs
+   than fit (16 items at 1440), the strip scrolls sideways at any width and nothing grows on a narrow screen or touch. The
+   groups are centred by auto margins on the first and last, never by justify-content, so an overflowing strip starts at its
+   left edge and every item can be scrolled to (skeptic 12-09). The top padding leaves room for the fisheye lift, which the
+   scroll box would clip. Since E5 (2026-12-09) the strip sits at the bottom of the screen in every state and the top tab
+   bar is hidden on Home. Since E6 (2026-12-09, 6:50 pm, "the bar is cut off. I prefer the entire bar there") the strip
+   shows every tab whole at every width from 1299 up: under 1700px wide the items, icons, labels and gaps step down
+   (--hm-dstep), and when even that is wider than the band between the rail and its mirror track (home.js fitDeck measures
+   it), the labels go to the screen reader and the dock's own tooltip carries them, coming back as the band grows. The strip is
+   centred on the screen on its own: Help and Language left it for the bottom right corner (.hm-corner), so nothing pushes
+   it off the chat bar's centre line. The scroll stays only as the last resort for an account with more tabs than fit. ---- */
+.hm-deckwrap { position: relative; z-index: 5; display: flex; align-items: flex-end; justify-content: center; min-width: 0; margin-top: auto; margin-inline-start: calc(-1 * var(--hm-off, 0px)); padding-top: calc(10px - 4px * var(--hm-step)); }
+.hm-deck { display: flex; align-items: flex-end; gap: 2px; width: max-content; max-width: 100%; box-sizing: border-box; margin: 0; padding: 10px calc(8px - 2px * var(--hm-dstep)) 5px; border-radius: 18px; overflow-x: auto; scrollbar-width: none; background: linear-gradient(var(--hm-tint), var(--hm-tint)), rgba(255, 255, 255, 0.6); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.06), 0 10px 24px -18px rgba(20, 20, 30, 0.35); }
+.hm-deckwrap .hm-deck { flex: 0 1 auto; min-width: 0; }
+/* The dock spans the whole frame, under the rail too, so it is centred on the screen and never pushed to the side by the rail;
+   the rail ends above it (--hm-deck-h, written by home.js fitDeck). Christian 12-11: "the side chat bar should not go past the
+   menu bar at the bottom so it ends above it so it does not force the menu bar to the side". */
+@media (min-width: 1300px) { .hm:not(.is-work):not(.is-split) .hm-rail { margin-bottom: calc(var(--hm-deck-h, 0px) + 8px); } }
+.hm-deck[hidden] { display: none; }
+/* Help and Language (web/support.js and web/i18n.js, moved here by home.js dockChrome): one small pill of the dock's glass,
+   fixed in the bottom right corner of the screen, 16px from each edge, on its own and never part of the dock's centred
+   group (E6). Their menus open above it; their own fixed corner placement is undone here. */
+.hm-corner { position: fixed; z-index: 16; right: calc(16px + env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 999px; background: linear-gradient(var(--hm-tint), var(--hm-tint)), rgba(255, 255, 255, 0.6); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 0 0 1px rgba(0, 0, 0, 0.06), 0 10px 24px -18px rgba(20, 20, 30, 0.35); }
+.hm-corner:empty { display: none; }
+#page-home #hm-corner .help, #page-home #hm-corner .lang { position: relative; left: auto; right: auto; bottom: auto; z-index: auto; } /* outweighs theme.css's body:has(#help) .lang */
+.hm-corner .help .help-btn, .hm-corner .lang .lang-btn { width: 36px; height: 36px; background: transparent; color: var(--hm-ink-2); opacity: 1; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; transition: background-color var(--hm-hover) ease, color var(--hm-hover) ease, transform var(--hm-hover) var(--hm-out); }
+.hm-corner .help .help-btn:hover, .hm-corner .lang .lang-btn:hover, .hm-corner .help .help-btn[aria-expanded="true"], .hm-corner .lang .lang-btn[aria-expanded="true"] { background: rgba(255, 255, 255, 0.85); color: var(--hm-ink); scale: 1; }
+.hm-corner .help-menu, .hm-corner .lang-menu { bottom: 44px; left: auto; right: 0; transform-origin: bottom right; }
+.hm-corner .help:has(> .help-menu:not([hidden])), .hm-corner .lang:has(> .lang-menu:not([hidden])) { z-index: 22; }
+.hm-deck::-webkit-scrollbar { display: none; }
+.hm-deck-g { display: flex; align-items: flex-end; gap: 2px; }
+.hm-deck-g:first-child { margin-inline-start: auto; }
+.hm-deck-g:last-child { margin-inline-end: auto; }
+.hm-deck-g + .hm-deck-g { margin-inline-start: calc(6px - 2px * var(--hm-dstep)); padding-inline-start: calc(6px - 2px * var(--hm-dstep)); border-inline-start: 1px solid var(--hm-line); }
+.hm-deck-i { position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(4px - 1px * var(--hm-dstep)); min-width: calc(60px - 16px * var(--hm-dstep)); padding: calc(7px - 1px * var(--hm-dstep)) calc(8px - 4px * var(--hm-dstep)) calc(10px - 1px * var(--hm-dstep)); border: 0; border-radius: 12px; background: none; color: var(--hm-ink-2); font-size: calc(11px - 1px * var(--hm-dstep)); font-weight: 580; line-height: 1; white-space: nowrap; cursor: pointer; transform-origin: 50% 100%;
+  transition: transform var(--hm-hover) var(--hm-out), background-color var(--hm-hover) ease, color var(--hm-hover) ease; }
+.hm-deck-i svg { width: calc(20px - 2px * var(--hm-dstep)); height: calc(20px - 2px * var(--hm-dstep)); }
+/* Icons only (home.js fitDeck): the labels stay for the screen reader, and the dock's own tooltip (.hm-deck-tip, round 8, W12,
+   brief L4) names the item under the pointer, the focused item, or the one held on touch: one dark pill above the dock's wrapper,
+   never over the dock, shown in 100 ms (the browser's title took a second). */
+.hm-deck.is-icons .hm-deck-i { min-width: 0; padding: 8px 9px 10px; }
+.hm-deck-tip { position: absolute; z-index: 6; bottom: calc(100% + 2px); left: 0; padding: 6px 10px; border-radius: 8px; background: rgba(17, 17, 19, 0.92); color: #F5F5F7; font-size: 12px; font-weight: 580; line-height: 1; letter-spacing: 0.01em; white-space: nowrap; pointer-events: none; opacity: 0; transform: translate(-50%, 4px); transition: opacity 100ms ease, transform 100ms var(--hm-out); }
+.hm-deck-tip.on { opacity: 1; transform: translate(-50%, 0); }
+.hm-deck.is-icons .hm-deck-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hm-deck-i:hover { background: rgba(255, 255, 255, 0.75); color: var(--hm-ink); }
+.hm-deck-l { max-width: 96px; overflow: hidden; text-overflow: ellipsis; }
+/* The item's mark (round 7, W10; Christian's screenshot 39: the dot touched the label): a short hairline at the foot of the item,
+   2 px tall and 18 px wide, with at least 6 px of air under the label (the item's bottom padding is 10 px at the full size, 9 px
+   at the small one; the line sits 1 px up). Never a hue: the black lacquer, or the amber of a chat that needs an answer. */
+.hm-deck-s { position: absolute; bottom: 1px; width: 18px; height: 2px; border-radius: 1px; opacity: 0; }
+.hm-deck-i.working { color: var(--hm-ink); }
+.hm-deck-i.working .hm-deck-s { opacity: 1; background: var(--hm-accent-fill); animation: hmBreathe 1.6s ease-in-out infinite; }
+.hm-deck-i.needs .hm-deck-s { opacity: 1; background: var(--hm-amber, #d9961b); animation: hmNeeds 1.4s ease-in-out infinite; } /* amber, pulsing (round 8, W12, brief L5); the working line breathes on the lacquer */
+/* Round 5 C7: the open tab, now that the dock is the one navigation on every tab. Since round 7 (W3, no accent) it reads by
+   tone and lift, not by hue: a white pill raised off the dock on the lift shadow, with the black lacquer hairline under it (the
+   working item's line is the same lacquer and pulses; the open item's holds still). */
+.hm-deck-i.on { color: var(--hm-ink); background: rgba(255, 255, 255, 0.85); box-shadow: var(--hm-lift); transform: translateY(-2px); }
+.hm-deck-i.on .hm-deck-s { opacity: 1; background: var(--hm-accent-fill); }
+@media (hover: hover) and (pointer: fine) and (min-width: 861px) {
+  .hm-deck-i:hover { transform: translateY(-3px) scale(1.14); }
+  .hm-deck-i:has(+ .hm-deck-i:hover), .hm-deck-i:hover + .hm-deck-i { transform: translateY(-1px) scale(1.06); }
+}
+.hm-outs { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.hm-out { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 12px 18px; border-radius: 16px; background: linear-gradient(var(--hm-tint), var(--hm-tint)), var(--hm-glass); -webkit-backdrop-filter: var(--hm-glass-blur); backdrop-filter: var(--hm-glass-blur); box-shadow: var(--hm-card-edge); }
+.hm-out-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.hm-out-n { font-size: 15px; font-weight: 620; color: var(--hm-ink); }
+/* The row's buttons (4.4): Play, Download, Change something, then Open in Video Editing last. The ad plays under its row. */
+.hm-out-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hm-out-v video { display: block; width: 100%; max-height: 420px; border-radius: 12px; background: #000; }
+
+/* ---- The split screen (round 7, W9; Christian 12-10 5:50 pm: "drag a feature to the side and it kind of split-screens it ... an
+   adaptive workspace"). While two panes are on (.hm.is-split) the column is a grid whose templates and areas workspace.js writes
+   as --ws-* vars from web/split-layout.js: the chat's box (.hm-chatbox, since round 8, W12) and the panels take their areas, and the
+   dock spans the foot under both panes. Each pane keeps its minimum (360 px across, 240 up and down: the grid's minmax, so no
+   ratio can squash a pane to a strip, brief M14). The divider (.ws-div) is an 8 px track with a short lacquer bar that grows under
+   the pointer; the drop zone (.ws-drop) is the half of the column the dragged feature would take, white glass with a hairline,
+   shown while a drag is over that edge. Each panel has a strip (.ws-ph) with the grip (drag it to an edge: pointer events from
+   its first pixel, mouse or touch) and, while split, the pane's name where no page header gives it and an x; the chat pane gets
+   the same strip (.ws-chat-h). A new pane slides in from its edge on the card duration (wsIn, fill backwards: a filling
+   transform would make the pane a stacking context, the W2 lesson). The rail is closed in a split (brief L7). ---- */
+.hm.is-split .hm-main { display: grid; grid-template-columns: var(--ws-cols); grid-template-rows: var(--ws-rows); --hm-off: 0px; }
+/* The chat's pane: the chat box becomes a flex column of its own (the strip, the thread, the bar's wrapper) in its grid area, and
+   a size container (both axes: its box is the grid track's, so the pane's parts read the pane's width and height, below). */
+.hm.is-split .hm-chatbox { display: flex; flex-direction: column; grid-area: var(--ws-chat); min-width: 0; min-height: 0; container-type: size; }
+/* A feature laid out for the whole window (its own breakpoints read the window, not the pane) scrolls inside a narrow pane, so
+   nothing is cut off. */
+.hm.is-split .hm-work-b { overflow-x: auto; }
+.hm.is-split .hm-thread { min-height: 0; padding-inline-end: 0; }
+.hm.is-split .hm-dock { padding-inline-end: 0; }
+.hm.is-split .hm-deckwrap { grid-area: var(--ws-deck); margin-top: 0; margin-inline-start: 0; }
+.hm.is-split .hm-work { grid-area: var(--ws-p1); margin: 0; min-height: 0; min-width: 0; }
+.hm.is-split .hm-work-2 { grid-area: var(--ws-p2); }
+.hm.is-split .ws-div { grid-area: var(--ws-div); }
+.hm.is-split .hm-work-b { padding-top: 0; }
+.hm.is-split .hm-rail { display: none; }
+.hm.is-split .hm-top { display: none; }
+/* The chat pane's composition (round 8, W12, brief L8): the size step reads the pane's width through the container, not the
+   window's. The tokens are written again on the pane's parts (a token computed on #page-home does not follow a step set lower
+   down): step 1 under 1100 px of pane, step 2 under 640, where the greeting is 24 px and the chips 34 px tall. The group stays in
+   the middle of the pane (the is-empty shares above) and the 4 chips sit in 2 even rows once the pane is too narrow for one. */
+.hm.is-split .hm-chatbox > * { --hm-t: calc(1px - 0.07px * var(--hm-step)); --hm-s: calc(1px - 0.15px * var(--hm-step)); --hm-w: calc(760px - 60px * var(--hm-step)); }
+@container (max-width: 1099px) { .hm.is-split .hm-chatbox > * { --hm-step: max(var(--hm-vstep), 1); } }
+@container (max-width: 639px) { .hm.is-split .hm-chatbox > * { --hm-step: 2; } }
+/* A feature pane steps the same way (round 9, R5, brief M17 and the walk-through's row 13, the Image pane's header crowding in a
+   split): the pane is a width container in a split and its parts take the larger of the viewport's step and the pane's. */
+.hm.is-split .hm-work { container-type: inline-size; }
+@container (max-width: 1099px) { .hm.is-split .hm-work > * { --hm-step: max(var(--hm-vstep), 1); } }
+@container (max-width: 639px) { .hm.is-split .hm-work > * { --hm-step: 2; } }
+@container (max-width: 759px) { .hm.is-empty .hm-chatbox .hm-starters { display: grid; grid-template-columns: repeat(2, max-content); justify-content: center; } }
+/* A short pane (the chat under a feature): the group takes the small step so the greeting, the box and the chips still fit, the
+   lower share grows to 2 so the box and the chips sit clear of the pane's foot with the greeting just above them, and under 330 px
+   the chips go rather than hang past the foot. */
+@container (max-height: 480px) { .hm.is-split .hm-chatbox > * { --hm-step: 2; } .hm.is-split.is-empty .hm-chatbox .hm-dock { flex: 2 1 0; } }
+@container (max-height: 330px) { .hm.is-split.is-empty .hm-chatbox .hm-starters { display: none; } }
+.hm-work-2 .hm-work-b > section { padding-top: calc(6 * var(--hm-s)); }
+/* The strips. One pane: a slim band holding the grip in the middle, like a sheet's handle. Split: a 28 px row with the grip and
+   the name at the start and the x at the end. */
+.ws-ph { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 16px; padding: 4px 8px 0; box-sizing: content-box; }
+.hm.is-split .ws-ph, .ws-chat-h { height: 28px; padding: 0 6px 0 10px; justify-content: flex-start; box-sizing: border-box; }
+.ws-chat-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ws-chat-h[hidden] { display: none; }
+.ws-grip { display: grid; place-items: center; width: 30px; height: 16px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--hm-ink-3); cursor: grab; touch-action: none; user-select: none; transition: background-color var(--hm-hover) ease, color var(--hm-hover) ease; }
+.ws-grip svg { pointer-events: none; } /* the handle takes the pointer, never its icon (round 8, W12, brief M14) */
+.ws-grip:hover { background: rgba(255, 255, 255, 0.75); color: var(--hm-ink); }
+.ws-grip:active, .hm.is-drag .ws-grip { cursor: grabbing; }
+.ws-ph-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 620; letter-spacing: 0.01em; color: var(--hm-ink-2); }
+.ws-ph-l:empty { display: none; }
+.ws-x { flex: none; display: grid; place-items: center; width: 22px; height: 22px; margin-inline-start: auto; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.7); color: var(--hm-ink-2); box-shadow: var(--hm-btn-edge); cursor: pointer; transition: background-color var(--hm-hover) ease, color var(--hm-hover) ease, transform var(--hm-hover) var(--hm-out); }
+.ws-x:hover { background: #FFFFFF; color: var(--hm-ink); }
+.ws-x:active { transform: scale(0.94); }
+.ws-x[hidden] { display: none; }
+/* The divider: the track takes the pointer; the bar in it reads the way to drag. */
+.ws-div { position: relative; z-index: 3; touch-action: none; user-select: none; }
+.ws-div[hidden] { display: none; }
+.ws-div::before { content: ""; position: absolute; top: 50%; left: 50%; width: 4px; height: 44px; border-radius: 2px; background: rgba(0, 0, 0, 0.14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6); transform: translate(-50%, -50%); transition: background-color var(--hm-hover) ease, width var(--hm-hover) var(--hm-out), height var(--hm-hover) var(--hm-out); }
+.hm[data-ws-axis="x"] .ws-div { cursor: col-resize; }
+.hm[data-ws-axis="y"] .ws-div { cursor: row-resize; }
+.hm[data-ws-axis="y"] .ws-div::before { width: 44px; height: 4px; }
+.ws-div:hover::before, .ws-div.is-on::before { background: rgba(17, 17, 19, 0.6); }
+.hm[data-ws-axis="x"] .ws-div:hover::before, .hm[data-ws-axis="x"] .ws-div.is-on::before { height: 72px; }
+.hm[data-ws-axis="y"] .ws-div:hover::before, .hm[data-ws-axis="y"] .ws-div.is-on::before { width: 72px; }
+/* The drop zone: the half the dragged feature would take, white glass with a hairline, over everything in the column. */
+.ws-drop { position: absolute; z-index: 8; margin: 4px; border-radius: var(--hm-r-card); background: rgba(255, 255, 255, 0.42); box-shadow: inset 0 0 0 1.5px rgba(17, 17, 19, 0.55), var(--hm-lift); opacity: 0; pointer-events: none; transition: opacity var(--hm-hover) ease; }
+.ws-drop[data-edge] { opacity: 1; }
+.ws-drop[data-edge="right"] { inset: 0 0 0 50%; }
+.ws-drop[data-edge="left"] { inset: 0 50% 0 0; }
+.ws-drop[data-edge="top"] { inset: 0 0 50% 0; }
+.ws-drop[data-edge="bottom"] { inset: 50% 0 0 0; }
+/* The new pane slides in from its edge (the frame's data-ws-edge names it); logical offsets, so RTL needs no twin. */
+.hm[data-ws-edge="right"] { --ws-dx: 24px; --ws-dy: 0px; }
+.hm[data-ws-edge="left"] { --ws-dx: -24px; --ws-dy: 0px; }
+.hm[data-ws-edge="top"] { --ws-dx: 0px; --ws-dy: -24px; }
+.hm[data-ws-edge="bottom"] { --ws-dx: 0px; --ws-dy: 24px; }
+[dir="rtl"] .hm[data-ws-edge="right"] { --ws-dx: -24px; }
+[dir="rtl"] .hm[data-ws-edge="left"] { --ws-dx: 24px; }
+.hm.is-split .ws-in { animation: wsIn var(--hm-card) var(--hm-out) backwards; }
+@keyframes wsIn { from { opacity: 0; transform: translate(var(--ws-dx, 0px), var(--ws-dy, 0px)); } to { opacity: 1; transform: none; } }
+
+/* ---- A narrower screen: the rail becomes a drawer from the button at the top left, and the conversation takes the whole
+   width (still in the middle). ---- */
+.hm-scrim { display: none; }
+
+@media (max-width: 1299px) {
+  .hm, .hm.rail-off { grid-template-columns: minmax(0, 1fr); }
+  .hm-main, .hm.rail-off .hm-main { grid-column: 1; --hm-off: 0px; }
+  .hm-top, .hm.rail-off .hm-top { position: static; display: flex; flex: none; padding: 0 0 2px; }
+  .hm.is-empty .hm-top { position: absolute; }
+  .hm-col { padding-top: 18px; }
+  .hm.rail-off .hm-rail, .hm-rail { position: absolute; z-index: 40; top: 0; bottom: 0; inset-inline-start: 0; display: flex; width: min(300px, 86%); padding: 14px 12px 12px; background: #E8E8E9; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0;
+    border-start-end-radius: 20px; border-end-end-radius: 20px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.06), 24px 0 60px -24px rgba(0, 0, 0, 0.4);
+    transform: translateX(-104%); visibility: hidden; transition: transform 360ms var(--hm-out), visibility 0s linear 360ms; }
+  [dir="rtl"] .hm.rail-off .hm-rail, [dir="rtl"] .hm-rail { transform: translateX(104%); }
+  .hm.drawer .hm-rail { transform: none; visibility: visible; transition: transform 360ms var(--hm-out), visibility 0s; }
+  .hm-scrim { display: block; position: absolute; z-index: 39; inset: 0; border-radius: inherit; background: rgba(20, 20, 24, 0.28); opacity: 0; pointer-events: none; transition: opacity 240ms ease; }
+  .hm.drawer .hm-scrim { opacity: 1; pointer-events: auto; }
+}
+@media (max-width: 860px) {
+  .hm { height: calc(100dvh - 116px); min-height: 480px; padding: 4px 8px 8px; }
+  .hm-q .hm-styles, .hm-q .hm-styles.posters { grid-template-columns: minmax(0, 1fr); }
+  .hm-col { gap: 22px; padding-inline: 4px; }
+  .hm-hello { font-size: 27px; }
+  .hm.is-empty .hm-main { padding-bottom: 3vh; }
+  .hm-start { height: 38px; padding: 0 14px 0 12px; font-size: 13.5px; }
+  .hm-me { max-width: 86%; }
+  .hm-maker { padding: 16px 16px 14px; border-radius: 20px; }
+  .hm-tile { --th: 290px; }
+  .hm-bar { padding: 12px 10px 10px 16px; border-radius: 24px; }
+  .hm-input { min-height: 3em; }
+  .hm-brand-btn .hm-mv { max-width: 140px; }
+  .hm-deck { width: 100%; }
+  .hm-deck-i { min-width: 56px; }
+}
+/* ---- The rail leaves with the chat (round 7, W7; Christian 12-10 5:50 pm: "the chat sidebar should go away, because that's only
+   for the chatbot"). While a feature is open the rail's track is 0 and the panel spans the frame from the header to the dock; the
+   rail itself floats where it stood and slides out to its side, fading, on the card duration and the out curve, and the two
+   top-left buttons (its stand-in when a member hid it by hand) go with it. Home puts the rail back in its track and it slides in
+   the same way. This block sits after the width @media blocks on purpose: under 1300px they give .hm-top `display: flex` and
+   .hm-rail the drawer's transform at the same specificity, and the later rule wins. ---- */
+@media (min-width: 1300px) { /* below 1300 the frame is one column and the rail is a drawer with its own motion, whatever the state */
+  .hm.is-work { grid-template-columns: 0 minmax(0, 1fr) 0; }
+  .hm.is-split { grid-template-columns: 0 minmax(0, 1fr) 0; } /* the rail is closed in a split too (round 8, W12, brief L7) */
+  .hm.is-work .hm-main { --hm-off: 0px; }
+  .hm-rail { transition: transform var(--hm-card) var(--hm-out), opacity var(--hm-exit) ease; }
+}
+.hm.is-work .hm-rail { position: absolute; top: 4px; bottom: 8px; inset-inline-start: 14px; width: var(--rail); transform: translateX(-110%); opacity: 0; visibility: hidden; pointer-events: none;
+  transition: transform var(--hm-card) var(--hm-out), opacity var(--hm-exit) ease, visibility 0s linear var(--hm-card); }
+[dir="rtl"] .hm.is-work .hm-rail { transform: translateX(110%); }
+.hm.is-work .hm-top { display: none; }
+
+/* ---- Guest mode (home_chat_revamp 4.12): the front page's visitor in this same chat. No rail, top buttons, tools, brand chip or
+   starters; the thread sits in the middle of the page. The sign up card under the one answer is white glass like the bar, with
+   the app's black pill for the one action. This block sits after the width @media blocks on purpose: under 1300px those give
+   .hm-top and .hm-rail `display: flex` at the same specificity, and the later rule wins, so the guest hiding must come last. ---- */
+/* The dock stays for a guest (round 8, B4): every feature is viewable before the trial. */
+.hm.guest .hm-rail, .hm.guest .hm-top, .hm.guest .hm-brand, .hm.guest .hm-starters, .hm.guest .hm-chat-cost, .hm.guest .hm-scrim { display: none; }
+.hm.guest .hm-main { --hm-off: 0px; }
+.hm-guest-card { gap: 8px; padding: 22px 24px 24px; border-radius: 18px; background: var(--hm-glass); -webkit-backdrop-filter: var(--hm-glass-blur); backdrop-filter: var(--hm-glass-blur); box-shadow: var(--hm-lift); }
+.hm-guest-h { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 640; letter-spacing: -0.01em; color: var(--hm-ink); text-wrap: balance; }
+.hm-guest-card .hm-note { font-size: 15px; line-height: 1.55; }
+.hm-guest-card .hm-btn { margin-top: 8px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hm-wdot i { animation: hmWdotFade 1.2s ease-in-out infinite; }
+  .hm-col > *, .hm-live-t, .hm-open img, .hm-open video, .hm-mark.working::before, .hm-mark.needs_answer::before, .hm-win-b > *, .hm-win-badge i, .hm-deck-i.working .hm-deck-s, .hm-deck-i.needs .hm-deck-s, .hm-spin, .hm-qs[data-at], .hm-chip-f.uploading .hm-chip-s { animation: none; }
+  .hm-live-fun, .hm-prev, .hm-attach { transition: none; }
+  .hm-work.is-in, .hm-work.is-out, .hm-work.is-shrink, .hm[data-ws-open] .hm-work.is-in, .hm[data-ws-open] .hm-work.is-out { transition: opacity var(--hm-enter) ease; transform: none; }
+  .hm-work-b, .hm-deck-tip { transition: none; }
+  .hm-work-b.is-swap > section:not([hidden]) { animation: none; }
+  .hm-work-b.is-xfade > section:not([hidden]) { animation: none; }
+  /* The openings (round 7, W7): the chat never leaves or returns by motion, the rows do not step in, nothing flies; the rail fades. */
+  .hm[data-ws-open="dock"].is-return .hm-thread, .hm[data-ws-open="dock"].is-return .hm-bar, .hm[data-ws-open="dock"].is-return .hm-starters,
+  .hm[data-ws-open="sheet"].is-leave .hm-thread, .hm[data-ws-open="sheet"].is-leave .hm-bar, .hm[data-ws-open="sheet"].is-leave .hm-starters, .hm[data-ws-open="sheet"].is-return .hm-thread, .hm[data-ws-open="sheet"].is-return .hm-bar, .hm[data-ws-open="sheet"].is-return .hm-starters,
+  .hm[data-ws-open="flip"].is-leave .hm-thread, .hm[data-ws-open="flip"].is-leave .hm-bar, .hm[data-ws-open="flip"].is-leave .hm-starters, .hm[data-ws-open="flip"].is-return .hm-thread, .hm[data-ws-open="flip"].is-return .hm-bar, .hm[data-ws-open="flip"].is-return .hm-starters,
+  .hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b > .phead, .hm[data-ws-open="flip"] .hm-work.is-in .hm-work-b > section:not([hidden]) > * { animation: none; }
+  .hm-fly { display: none; }
+  /* The split screen (round 7, W9): the new pane appears without the slide, the drop zone and the controls without motion. */
+  .hm.is-split .ws-in { animation: none; }
+  .ws-drop, .ws-div::before, .ws-x, .ws-grip { transition: none; }
+  .ws-x:active { transform: none; }
+  .hm.is-work .hm-rail { transform: none; }
+  .hm-btn[aria-busy="true"]::before { animation-duration: 2.4s; }
+  .hm-pill, .hm-btn, .hm-chip, .hm-opt, .hm-row, .hm-row .hm-check, .hm-send, .hm-start, .hm-rail, .hm-scrim, .hm-open img, .hm-open video, .hm-tile-act, .hm-prog i, .hm-deck-i, .hm-know-fold, #hm-know-body, .hm-know.open #hm-know-body, .hm-crow, .hm-new, .hm-corner .help .help-btn, .hm-corner .lang .lang-btn { transition: none; }
+  .hm.is-work .hm-rail { transition: opacity var(--hm-enter) ease, visibility 0s linear var(--hm-enter); } /* the rail fades out and in (W7) */
+  .hm-mlist:not([hidden]), .hm-send.is-stop, .hm-bar.is-pulse { animation: none; }
+  .hm-up-bar.is-pulse i { animation: none; transform: scaleX(1); opacity: 0.45; }
+  .hm-up-bar i, .hm-up-x { transition: none; }
+  .hm-pill:active, .hm-btn:active, .hm-chip:active, .hm-opt:active, .hm-row:active, .hm-row:hover, .hm-send:active, .hm-start:active, .hm-opt:hover, .hm-deck-i:hover, .hm-deck-i:has(+ .hm-deck-i:hover), .hm-deck-i:hover + .hm-deck-i, .hm-crow:hover, .hm-new:hover, .hm-new:active { transform: none; }
+}
+
+/* The working dot: a small solid black dot at the end of the newest exchange, pulsing softly while the chat works. */
+.hm-col > .hm-wdot { align-self: flex-start; display: flex; align-items: center; height: 18px; padding-left: 2px; }
+.hm-wdot i { width: 10px; height: 10px; border-radius: 50%; background: var(--text); animation: hmWdot 1.2s ease-in-out infinite; }
+@keyframes hmWdot { 0%, 100% { transform: scale(0.75); opacity: 0.45; } 50% { transform: scale(1); opacity: 1; } }
+@keyframes hmWdotFade { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }

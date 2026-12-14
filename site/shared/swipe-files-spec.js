@@ -1,12 +1,14 @@
 // Swipe Files' limits (PRD swipe-engine-swipe-files §9 item 2), which the Worker checks and the Swipe tab shows.
 // Saved ads are kept until deleted (R2 swipes/, no 30-day rule), so the caps are what bounds the storage.
+import { LIMITS } from './edit-spec.js';
+
 export const SWIPE_FILE_LIMITS = {
   folders: 50,
   adsPerFolder: 200,
   adsPerPerson: 1000,
   nameChars: 80,
   adNameChars: 200,
-  videoBytes: 1024 * 1024 * 1024,
+  videoBytes: LIMITS.uploadBytes,
   imageBytes: 30 * 1024 * 1024,
 };
 // How long a pressed Swipe on a shared folder waits in the viewer's browser for them to sign up.

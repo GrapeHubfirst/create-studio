@@ -3,7 +3,7 @@
 // the account, so it follows a person across devices. If that read fails, there is simply no tutorial.
 import { api } from './api.js';
 import { TOUR, unseenParts } from './shared/tour-steps.js';
-import { videoPart } from './shared/tutorial-videos.js';
+import { videoPart, AUTO_VIDEOS } from './shared/tutorial-videos.js';
 
 const POLL_MS = 600;
 const WAIT_MS = 2400;   // how long a step behind a click waits for its screen before it is skipped
@@ -60,8 +60,9 @@ export class Tour {
     if (this.run) { if (this.root.hidden) this.show(); return; }
     if (!this.canStart()) return;
     const tab = this.currentTab();
-    // A tab's video opens first, once per person; its pop-up is a modal, so the text walkthrough waits until it closes.
-    if (this.videos?.has(tab) && !this.seen[videoPart(tab)]) {
+    // A tab's video opens first, once per person, while AUTO_VIDEOS is on; its pop-up is a modal, so the text
+    // walkthrough waits until it closes. With it off (D-173) only the walkthrough opens by itself.
+    if (AUTO_VIDEOS && this.videos?.has(tab) && !this.seen[videoPart(tab)]) {
       this.seen[videoPart(tab)] = true;
       api('POST', '/api/tour/seen', { parts: [videoPart(tab)] }).catch(() => {});
       this.videos.open(tab);
